@@ -3,18 +3,20 @@ import { Activity, AlertTriangle, BadgeCheck, CalendarDays, ClipboardList, Dropl
 import { useStore } from '../lib/store'
 import type { AssistStatus, DoctorApplication, VerifStatus } from '../lib/types'
 import { Button, Card, Chip, Empty, inputCls, PageHeader, StatusChip } from '../components/ui'
+import { useI18n } from '../lib/i18n'
 
 export function AdminDashboard() {
+  const { t } = useI18n()
   const { applications, users, assists, tasks, appointments, providers, donors } = useStore()
   const stats = [
-    { icon: BadgeCheck, label: 'Pending doctor applications', n: applications.filter((a) => ['Submitted', 'Pending review', 'Under review'].includes(a.status)).length },
-    { icon: Users, label: 'Users', n: users.length },
-    { icon: Hospital, label: 'Listed providers', n: providers.length },
-    { icon: ClipboardList, label: 'Open medical requests', n: assists.filter((a) => !['Completed', 'Cancelled'].includes(a.status)).length },
-    { icon: HandHeart, label: 'Open support tasks', n: tasks.filter((t) => ['Available', 'Assigned', 'In progress'].includes(t.status)).length },
-    { icon: ClipboardList, label: 'Appointments', n: appointments.length },
-    { icon: Droplet, label: 'Donor applications pending review', n: donors.filter((d) => d.verificationStatus === 'Pending review').length },
-    { icon: CalendarDays, label: 'Disrupted appointments', n: appointments.filter((a) => a.status === 'Disrupted').length },
+    { icon: BadgeCheck, label: t('Pending doctor applications'), n: applications.filter((a) => ['Submitted', 'Pending review', 'Under review'].includes(a.status)).length },
+    { icon: Users, label: t('Users'), n: users.length },
+    { icon: Hospital, label: t('Listed providers'), n: providers.length },
+    { icon: ClipboardList, label: t('Open medical requests'), n: assists.filter((a) => !['Completed', 'Cancelled'].includes(a.status)).length },
+    { icon: HandHeart, label: t('Open support tasks'), n: tasks.filter((t) => ['Available', 'Assigned', 'In progress'].includes(t.status)).length },
+    { icon: ClipboardList, label: t('Appointments'), n: appointments.length },
+    { icon: Droplet, label: t('Donor applications pending review'), n: donors.filter((d) => d.verificationStatus === 'Pending review').length },
+    { icon: CalendarDays, label: t('Disrupted appointments'), n: appointments.filter((a) => a.status === 'Disrupted').length },
   ]
   return (
     <div>
@@ -108,6 +110,7 @@ export function AdminDonors() {
 }
 
 export function AdminResponse() {
+  const { t } = useI18n()
   const { providers, appointments, assists, volunteers, applications, donors } = useStore()
   const [urgencyFilter, setUrgencyFilter] = useState('all')
   const [appointmentFilter, setAppointmentFilter] = useState('disrupted')
@@ -120,18 +123,21 @@ export function AdminResponse() {
   const pendingAdmin = donors.filter((d) => d.verificationStatus === 'Pending review').length + applications.filter((a) => ['Submitted', 'Pending review', 'Under review'].includes(a.status)).length
   const attention = disrupted.length + openAssists.filter((a) => a.urgency === 'Critical').length + pendingAdmin
   const stats = [
-    { icon: Activity, label: 'Available healthcare professionals', count: available.length },
-    { icon: CalendarDays, label: 'Appointments needing a replacement', count: disrupted.length },
-    { icon: ClipboardList, label: 'Pending medical assistance requests', count: openAssists.length },
-    { icon: HandHeart, label: 'Available volunteers', count: onCall.length },
+    { icon: Activity, label: t('Available healthcare professionals'), count: available.length },
+    { icon: CalendarDays, label: t('Appointments needing a replacement'), count: disrupted.length },
+    { icon: ClipboardList, label: t('Pending medical assistance requests'), count: openAssists.length },
+    { icon: HandHeart, label: t('Available volunteers'), count: onCall.length },
   ]
+  const attentionMessage = attention
+    ? `${attention} ${t(attention === 1 ? 'item needs administrative attention' : 'items need administrative attention')}`
+    : t('No urgent disruption requires attention')
   return <div><PageHeader title="Wakanda Medical Response System" subtitle="Live operational view for the simulated disruption scenario." />
-    <div className={`mb-5 flex items-start gap-3 rounded-xl border p-4 ${attention ? 'border-red-200 bg-red-50 text-red-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}><AlertTriangle className="mt-0.5 shrink-0" size={20} /><div><strong>{attention ? `${attention} item${attention === 1 ? '' : 's'} need administrative attention` : 'No urgent disruption requires attention'}</strong><p className="mt-1 text-sm">Doctor outages, urgent medical requests and community support are summarized below.</p></div></div>
+    <div className={`mb-5 flex items-start gap-3 rounded-xl border p-4 ${attention ? 'border-red-200 bg-red-50 text-red-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}><AlertTriangle className="mt-0.5 shrink-0" size={20} /><div><strong>{attentionMessage}</strong><p className="mt-1 text-sm">{t('Doctor outages, urgent medical requests and community support are summarized below.')}</p></div></div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{stats.map((item) => <Card key={item.label}><item.icon className="text-med" size={22} /><p className="mt-2 text-3xl font-bold text-navy">{item.count}</p><p className="text-sm text-slate-600">{item.label}</p></Card>)}</div>
-    <div className="mt-7 grid gap-6 xl:grid-cols-2"><section><h2 className="mb-3 font-bold text-navy">Available healthcare professionals · {available.length}</h2><Card className="mb-5">{available.length ? <ul className="divide-y divide-slate-100">{available.map((p) => <li key={p.id} className="flex justify-between gap-3 py-2 text-sm"><span className="font-semibold text-navy">{p.name}<span className="block font-normal text-slate-600">{p.specialty ?? 'Healthcare'} · {p.area}</span></span><StatusChip status="Available" /></li>)}</ul> : <p className="text-sm text-slate-600">No verified doctors are available.</p>}</Card><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-navy">Disrupted appointments · {visibleAppointments.length}</h2><select className={inputCls} aria-label="Filter disrupted appointments" value={appointmentFilter} onChange={(e) => setAppointmentFilter(e.target.value)}><option value="Disrupted">Needs replacement</option><option value="all">Disrupted and rescheduled</option></select></div>{visibleAppointments.length ? <div className="space-y-3">{visibleAppointments.map((a) => <Card key={a.id} className={a.status === 'Disrupted' ? 'border-red-200' : 'border-emerald-200'}><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold text-navy">{a.patientName}</p><p className="text-sm text-slate-600">{a.disruptedFromProviderName ?? a.providerName} · {a.date} at {a.slot}</p></div><StatusChip status={a.status} /></div></Card>)}</div> : <Empty icon={CalendarDays} title="No appointments in this filter" />}
-      <Card className="mt-3 bg-emerald-50"><p className="font-semibold text-emerald-900">Recovered appointments: {recovered.length}</p><p className="text-sm text-emerald-800">Rebooking replaces the disrupted booking; the old slot is released.</p></Card></section>
-      <section><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-navy">Medical assistance · {openAssists.length}</h2><select className={inputCls} aria-label="Filter medical requests by urgency" value={urgencyFilter} onChange={(e) => setUrgencyFilter(e.target.value)}><option value="all">All open urgency levels</option><option value="urgent">Urgent and critical only</option></select></div>{openAssists.length ? <div className="space-y-3">{openAssists.map((r) => <Card key={r.id}><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold capitalize text-navy">{r.type} · {r.patientName}</p><p className="text-sm text-slate-600">{r.area} · {r.urgency}</p></div><StatusChip status={r.status} /></div></Card>)}</div> : <Empty icon={ClipboardList} title="No requests in this filter" />}
-      <h2 className="mb-3 mt-6 font-bold text-navy">Available volunteers · {onCall.length}</h2><Card>{onCall.length ? <ul className="divide-y divide-slate-100">{onCall.map((v) => <li key={v.id} className="flex justify-between py-2 text-sm"><span className="font-semibold text-navy">{v.name}</span><span className="text-slate-600">{v.area} · ★ {v.rating.toFixed(1)}</span></li>)}</ul> : <p className="text-sm text-slate-600">No volunteers currently available.</p>}</Card></section></div>
+    <div className="mt-7 grid gap-6 xl:grid-cols-2"><section><h2 className="mb-3 font-bold text-navy">{t('Available healthcare professionals')} · {available.length}</h2><Card className="mb-5">{available.length ? <ul className="divide-y divide-slate-100">{available.map((p) => <li key={p.id} className="flex justify-between gap-3 py-2 text-sm"><span className="font-semibold text-navy">{p.name}<span className="block font-normal text-slate-600">{p.specialty ?? 'Healthcare'} · {p.area}</span></span><StatusChip status="Available" /></li>)}</ul> : <p className="text-sm text-slate-600">{t('No verified doctors are available.')}</p>}</Card><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-navy">{t('Disrupted appointments')} · {visibleAppointments.length}</h2><select className={inputCls} aria-label={t('Filter disrupted appointments')} value={appointmentFilter} onChange={(e) => setAppointmentFilter(e.target.value)}><option value="Disrupted">{t('Needs replacement')}</option><option value="all">{t('Disrupted and rescheduled')}</option></select></div>{visibleAppointments.length ? <div className="space-y-3">{visibleAppointments.map((a) => <Card key={a.id} className={a.status === 'Disrupted' ? 'border-red-200' : 'border-emerald-200'}><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold text-navy">{a.patientName}</p><p className="text-sm text-slate-600">{a.disruptedFromProviderName ?? a.providerName} · {a.date} · {a.slot}</p></div><StatusChip status={a.status} /></div></Card>)}</div> : <Empty icon={CalendarDays} title={t('No appointments in this filter')} />}
+      <Card className="mt-3 bg-emerald-50"><p className="font-semibold text-emerald-900">{t('Recovered appointments:')} {recovered.length}</p><p className="text-sm text-emerald-800">{t('Rebooking replaces the disrupted booking; the old slot is released.')}</p></Card></section>
+      <section><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-navy">{t('Medical assistance')} · {openAssists.length}</h2><select className={inputCls} aria-label={t('Filter medical requests by urgency')} value={urgencyFilter} onChange={(e) => setUrgencyFilter(e.target.value)}><option value="all">{t('All open urgency levels')}</option><option value="urgent">{t('Urgent and critical only')}</option></select></div>{openAssists.length ? <div className="space-y-3">{openAssists.map((r) => <Card key={r.id}><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold capitalize text-navy">{r.type} · {r.patientName}</p><p className="text-sm text-slate-600">{r.area} · {t(r.urgency)}</p></div><StatusChip status={r.status} /></div></Card>)}</div> : <Empty icon={ClipboardList} title={t('No requests in this filter')} />}
+      <h2 className="mb-3 mt-6 font-bold text-navy">{t('Available volunteers')} · {onCall.length}</h2><Card>{onCall.length ? <ul className="divide-y divide-slate-100">{onCall.map((v) => <li key={v.id} className="flex justify-between py-2 text-sm"><span className="font-semibold text-navy">{v.name}</span><span className="text-slate-600">{v.area} · ★ {v.rating.toFixed(1)}</span></li>)}</ul> : <p className="text-sm text-slate-600">{t('No volunteers currently available.')}</p>}</Card></section></div>
   </div>
 }
 

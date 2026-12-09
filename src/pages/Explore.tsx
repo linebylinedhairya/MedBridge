@@ -52,10 +52,10 @@ export default function Explore() {
   return (
     <div>
       <PageHeader title="Explore healthcare" subtitle="Search sample doctors, hospitals, clinics, pharmacies, labs and blood banks in Pune." />
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Provider type">
+      <div className="mb-4 flex gap-2 overflow-x-auto px-1 py-1" role="tablist" aria-label="Provider type">
         {kinds.map((k) => (
           <button key={k.id} role="tab" aria-selected={kind === k.id} onClick={() => setParams(k.id === 'all' ? {} : { kind: k.id })}
-            className={`interactive-control inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${kind === k.id ? 'border-med bg-med text-white shadow-md shadow-violet-900/15' : 'border-slate-300 bg-white text-slate-700 hover:border-med hover:bg-violet-50'}`}>
+            className={`provider-kind-tab relative inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors duration-200 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-med/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f8f7fc] ${kind === k.id ? 'z-[1] border-med bg-med text-white shadow-md shadow-violet-900/15' : 'border-slate-300 bg-white text-slate-700 hover:z-[1] hover:border-med hover:bg-violet-50'}`}>
             <k.icon size={18} />{k.label}
           </button>
         ))}
