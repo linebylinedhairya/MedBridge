@@ -3,10 +3,12 @@ import { CircleCheck, HandHeart, MapPin, PlayCircle } from 'lucide-react'
 import { useStore } from '../lib/store'
 import type { Task } from '../lib/types'
 import { Button, Card, Chip, Empty, Field, inputCls, Modal, PageHeader, StatusChip, Timeline } from '../components/ui'
+import { useI18n } from '../lib/i18n'
 
 type View = 'available' | 'active' | 'completed'
 
 export default function Volunteer() {
+  const { t } = useI18n()
   const { tasks, me, taskAction, toast, ratings } = useStore()
   const [view, setView] = useState<View>('available')
   const [open, setOpen] = useState<string | null>(null)
@@ -38,12 +40,12 @@ export default function Volunteer() {
   return (
     <div>
       <PageHeader title="Volunteer tasks" subtitle="Practical, non-clinical help. You will never see patient medical records." />
-      <Card className="mb-5"><h2 className="font-bold text-navy">My community ratings</h2>{ratings.filter((r) => r.targetType === 'volunteer' && r.targetId === me?.id).length ? <div className="mt-2 space-y-2">{ratings.filter((r) => r.targetType === 'volunteer' && r.targetId === me?.id).map((r) => <p key={r.id} className="text-sm text-slate-700">★ {r.rating}/5 · {r.reviewerName}{r.comment ? ` — ${r.comment}` : ''}</p>)}</div> : <p className="mt-1 text-sm text-slate-600">Feedback appears here after patients rate completed tasks.</p>}</Card>
+      <Card className="mb-5"><h2 className="font-bold text-navy">{t('My community ratings')}</h2>{ratings.filter((r) => r.targetType === 'volunteer' && r.targetId === me?.id).length ? <div className="mt-2 space-y-2">{ratings.filter((r) => r.targetType === 'volunteer' && r.targetId === me?.id).map((r) => <p key={r.id} className="text-sm text-slate-700">★ {r.rating}/5 · {r.reviewerName}{r.comment ? ` — ${r.comment}` : ''}</p>)}</div> : <p className="mt-1 text-sm text-slate-600">{t('Feedback appears here after patients rate completed tasks.')}</p>}</Card>
       <div className="mb-6 flex gap-2" role="tablist">
         {labels.map((l) => (
           <button key={l.id} role="tab" aria-selected={view === l.id} onClick={() => setView(l.id)}
             className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${view === l.id ? 'border-med bg-med text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-med'}`}>
-            {l.label}<span className={`rounded-full px-2 text-xs ${view === l.id ? 'bg-white/25' : 'bg-slate-100'}`}>{lists[l.id].length}</span>
+            {t(l.label)}<span className={`rounded-full px-2 text-xs ${view === l.id ? 'bg-white/25' : 'bg-slate-100'}`}>{lists[l.id].length}</span>
           </button>
         ))}
       </div>
@@ -81,7 +83,7 @@ export default function Volunteer() {
             {detail.progressNote && <p className="rounded-lg bg-ice p-2">Latest note: {detail.progressNote}</p>}
             {detail.volunteerId === me?.id && ['Assigned', 'In progress'].includes(detail.status) && (
               <>
-                <Field label="Progress note (visible to the patient)"><input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. On my way, arriving in 10 minutes" /></Field>
+                <Field label="Progress note (visible to the patient)"><input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('e.g. On my way, arriving in 10 minutes')} /></Field>
                 <div className="flex gap-2">
                   {detail.status === 'Assigned' && <Button onClick={() => { act(detail, 'start'); setOpen(null) }}>Start task</Button>}
                   {detail.status === 'In progress' && <>

@@ -67,7 +67,15 @@ service cloud.firestore {
         && request.resource.data.area is string && request.resource.data.bloodBankName is string
         && request.resource.data.bloodBankRegistration is string && request.resource.data.bloodBankPhone is string
         && request.resource.data.proofPath is string;
-      allow update, delete: if admin();
+      allow update: if admin() || (patient() && own(uid) && resource.data.ownerUid == uid
+        && resource.data.verificationStatus == 'Rejected' && request.resource.data.ownerUid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUid', 'alias', 'group', 'area', 'available', 'consent', 'verificationStatus', 'bloodBankName', 'bloodBankRegistration', 'bloodBankPhone', 'proofPath', 'proofFileName', 'submittedAt', 'reviewNote'])
+        && request.resource.data.consent == true && request.resource.data.verificationStatus == 'Pending review'
+        && request.resource.data.available == false && request.resource.data.group is string
+        && request.resource.data.area is string && request.resource.data.bloodBankName is string
+        && request.resource.data.bloodBankRegistration is string && request.resource.data.bloodBankPhone is string
+        && request.resource.data.proofPath is string);
+      allow delete: if admin();
     }
     match /volunteers/{uid} {
       allow read: if true;

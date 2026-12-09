@@ -329,12 +329,13 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
     },
     registerDonor: async (values) => {
       if (!me || me.role !== 'patient') throw new Error('Sign in as a patient before registering as a donor.')
-      if (state.donors.some((donor) => donor.ownerUid === me.id)) throw new Error('You are already registered as a donor.')
+      const existing = state.donors.find((donor) => donor.ownerUid === me.id)
+      if (existing && existing.verificationStatus !== 'Rejected') throw new Error('You already have a donor application in review or approved.')
       if (values.proofFile.size > 10 * 1024 * 1024 || !['application/pdf', 'image/jpeg', 'image/png'].includes(values.proofFile.type)) throw new Error('Upload a PDF, JPG or PNG smaller than 10 MB.')
       const id = me.id
       const proofPath = `donor-proof/${me.id}/${crypto.randomUUID()}-${values.proofFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
       await uploadBytes(storageRef(storage, proofPath), values.proofFile, { contentType: values.proofFile.type })
-      const donor: Donor = { id, ownerUid: me.id, alias: 'Community donor', group: values.group, area: values.area, available: false, consent: true, verificationStatus: 'Pending review', bloodBankName: values.bloodBankName.trim(), bloodBankRegistration: values.bloodBankRegistration.trim(), bloodBankPhone: values.bloodBankPhone.trim(), proofPath, proofFileName: values.proofFile.name, submittedAt: nowIso() }
+      const donor: Donor = { id, ownerUid: me.id, alias: existing?.alias ?? 'Community donor', group: values.group, area: values.area, available: false, consent: true, verificationStatus: 'Pending review', bloodBankName: values.bloodBankName.trim(), bloodBankRegistration: values.bloodBankRegistration.trim(), bloodBankPhone: values.bloodBankPhone.trim(), proofPath, proofFileName: values.proofFile.name, submittedAt: nowIso() }
       await setDoc(doc(db, 'donorApplications', id), donor)
     },
     reviewDonor: async (id, status, note) => {

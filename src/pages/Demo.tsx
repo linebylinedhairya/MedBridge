@@ -32,7 +32,7 @@ export default function Demo() {
         <Button className="mt-4 w-full" disabled={mode !== 'demo'} onClick={() => void enter(a)}>Open {a.title}</Button>
       </Card>)}
     </div>
-    {mode === 'demo' && <Card className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-navy">Reset the sample workflows</h2><p className="text-sm text-slate-600">Restore the original fictional doctors, appointments, donors and tasks in this browser.</p></div><Button variant="secondary" icon={RotateCcw} onClick={() => resetDemo()}>Reset demo data</Button></Card>}
+    {mode === 'demo' && <Card className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-navy">Reset the sample workflows</h2><p className="text-sm text-slate-600">Restore the original fictional doctors, appointments, donors and tasks in this browser. Your current demo role stays signed in.</p></div><Button variant="secondary" icon={RotateCcw} onClick={() => { if (window.confirm('Reset the fictional judge data for this browser? Your demo role will stay signed in.')) resetDemo() }}>Reset demo data</Button></Card>}
     {firebaseAvailable && <p className="text-center text-sm text-slate-600">Need a real account? <button onClick={() => switchMode('firebase')} className="font-semibold text-med underline">Return to Firebase sign in</button></p>}
     <p className="text-center text-xs text-slate-500"><BadgeCheck className="mr-1 inline" size={14} />All judge demo records are fictional and stored only in this browser. <Link to="/admin/login" className="underline">Admin login</Link></p>
   </div>

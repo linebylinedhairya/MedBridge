@@ -156,7 +156,10 @@ export function DemoStoreProvider({ children, firebaseAvailable = false }: { chi
     },
 
     logout: () => setDb((d) => ({ ...d, sessionId: null })),
-    resetDemo: () => { setDb(initial()); toast('info', 'Demo data reset.') },
+    resetDemo: () => {
+      setDb((current) => ({ ...initial(), sessionId: seedUsers.some((user) => user.id === current.sessionId) ? current.sessionId : null }))
+      toast('info', 'Demo data reset. You can replay the sample workflows.')
+    },
 
     bookAppointment: (v) => {
       if (!me) return 'Please sign in first.'
@@ -277,9 +280,10 @@ export function DemoStoreProvider({ children, firebaseAvailable = false }: { chi
     markNoticesRead: () => setDb((d) => ({ ...d, notices: d.notices.map((n) => (n.userId === d.sessionId ? { ...n, read: true } : n)) })),
     registerDonor: (values) => {
       if (!me) throw new Error('Sign in before registering as a donor.')
-      if (db.donors.some((donor) => donor.ownerUid === me.id)) throw new Error('You are already registered as a donor.')
-      const donor: Donor = { id: uid('donor'), ownerUid: me.id, alias: 'Community donor', group: values.group, area: values.area, available: false, consent: true, verificationStatus: 'Pending review', bloodBankName: values.bloodBankName, bloodBankRegistration: values.bloodBankRegistration, bloodBankPhone: values.bloodBankPhone, proofFileName: values.proofFile.name, submittedAt: nowIso() }
-      setDb((d) => ({ ...d, donors: [donor, ...d.donors], audit: [{ id: uid('log'), actor: me.name, action: 'Blood donor verification submitted', target: donor.id, at: nowIso() }, ...d.audit] }))
+      const existing = db.donors.find((donor) => donor.ownerUid === me.id)
+      if (existing && existing.verificationStatus !== 'Rejected') throw new Error('You already have a donor application in review or approved.')
+      const donor: Donor = { ...existing, id: existing?.id ?? uid('donor'), ownerUid: me.id, alias: existing?.alias ?? 'Community donor', group: values.group, area: values.area, available: false, consent: true, verificationStatus: 'Pending review', bloodBankName: values.bloodBankName, bloodBankRegistration: values.bloodBankRegistration, bloodBankPhone: values.bloodBankPhone, proofFileName: values.proofFile.name, submittedAt: nowIso(), reviewNote: undefined }
+      setDb((d) => ({ ...d, donors: existing ? d.donors.map((item) => item.id === existing.id ? donor : item) : [donor, ...d.donors], audit: [{ id: uid('log'), actor: me.name, action: 'Blood donor verification submitted', target: donor.id, at: nowIso() }, ...d.audit] }))
     },
     reviewDonor: (id, status, note) => {
       if (me?.role !== 'admin') throw new Error('Only an admin can review donor applications.')
