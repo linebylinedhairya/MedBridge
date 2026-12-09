@@ -116,22 +116,22 @@ export function Shell() {
   useEffect(() => setMenu(false), [loc.pathname])
   const items = navFor(me?.role)
   const link = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-ice text-navy' : 'text-slate-600 hover:bg-slate-100 hover:text-navy'}`
+    `interactive-control flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-ice text-navy' : 'text-slate-600 hover:bg-violet-50 hover:text-navy'}`
   return (
     <div className="flex min-h-screen flex-col">
       <DemoBanner />
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
-          <Link to="/" className="flex items-center gap-2 text-navy">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-600 text-white shadow-sm"><HeartPulse size={22} /></span>
-            <span className="text-lg font-bold">CareBridge</span>
+          <Link to="/" className="interactive-control flex items-center gap-2 rounded-xl text-navy">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-800 via-violet-600 to-teal text-white shadow-md shadow-violet-900/25"><HeartPulse size={22} /></span>
+            <span className="text-lg font-bold">MedBridge</span>
           </Link>
           <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Main">
             {items.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={18} />{({ Dashboard: t('dashboard'), Explore: t('explore'), Volunteers: t('volunteers'), Appointments: t('appointments'), Transport: t('transport'), 'Get help': t('getHelp'), Tasks: t('tasks'), Verification: t('verification') } as Record<string, string>)[i.label] ?? i.label}</NavLink>)}
           </nav>
           <div className="ml-auto flex items-center gap-1">
             <label className="sr-only" htmlFor="carebridge-language">{t('language')}</label>
-            <select id="carebridge-language" value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'hi' | 'mr')} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-navy" aria-label={t('language')}>
+            <select id="carebridge-language" value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'hi' | 'mr')} className="interactive-control rounded-lg border border-violet-100 bg-white px-2 py-2 text-xs font-semibold text-navy" aria-label={t('language')}>
               <option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option>
             </select>
             {me ? (<><NotificationMenu /><ProfileMenu /></>) : (
@@ -154,7 +154,7 @@ export function Shell() {
       <a href="#main-content" className="sr-only z-50 rounded bg-white p-3 text-navy focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to main content</a>
       <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 fade-up" key={loc.pathname}><Outlet /></main>
       <footer className="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">
-        CareBridge hackathon demo · Pune, Maharashtra · Sample data only · Not a medical service. Does not diagnose or prescribe.
+        MedBridge hackathon demo · Pune, Maharashtra · Sample data only · Not a medical service. Does not diagnose or prescribe.
       </footer>
       <Toasts />
       <InstallPrompt />
@@ -179,14 +179,14 @@ export function AdminShell() {
   const { language, setLanguage, largeText, setLargeText } = useI18n()
   const nav = useNavigate()
   const link = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-white text-navy' : 'text-blue-100 hover:bg-white/10'}`
+    `interactive-control flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-white text-navy' : 'text-violet-100 hover:bg-white/10'}`
   return (
     <div className="flex min-h-screen flex-col">
       <DemoBanner />
       <div className="flex flex-1 flex-col md:flex-row">
         <aside className="bg-navy p-3 md:w-60 md:p-4">
           <div className="mb-3 flex items-center gap-2 px-2 text-white md:mb-6">
-            <ShieldCheck size={24} /><span className="font-bold">CareBridge Admin</span>
+            <ShieldCheck size={24} /><span className="font-bold">MedBridge Admin</span>
             <button onClick={() => { logout(); nav('/admin/login') }} aria-label="Sign out" className="ml-auto rounded-lg p-2 text-blue-100 hover:bg-white/10 md:hidden"><LogOut size={20} /></button>
           </div>
           <label className="mb-3 block px-2 text-xs text-blue-100">Language<select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'hi' | 'mr')} className="mt-1 w-full rounded-lg border border-white/20 bg-white p-2 text-sm text-navy"><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></label>

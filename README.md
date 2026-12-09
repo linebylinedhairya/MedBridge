@@ -1,8 +1,8 @@
-# CareBridge
+# MedBridge
 
 Mobile-friendly healthcare coordination for Pune: appointment requests, community assistance, doctor applications and admin verification. Built with React, TypeScript, Vite, Firebase Authentication and Firestore.
 
-> CareBridge is a hackathon prototype, not a medical service. Seed doctors, donor matches and appointment slots are fictional examples. Do not enter real patient medical information.
+> MedBridge is a hackathon prototype, not a medical service. Seed doctors, donor matches and appointment slots are fictional examples. Do not enter real patient medical information.
 
 ## Run locally
 
@@ -41,7 +41,7 @@ Doctor registrations require a license PDF/JPG/PNG (10 MB max) and create a `Pen
 
 ## Install on a phone or computer
 
-Deploy the site over HTTPS (GitHub Pages provides HTTPS), then use the floating **Install CareBridge** prompt or the browser's install option. On iPhone/iPad, open the site in Safari, tap **Share**, then **Add to Home Screen**. The installed app caches its shell for offline opening; Firebase data changes still need a network connection.
+Deploy the site over HTTPS (GitHub Pages provides HTTPS), then use the floating **Install MedBridge** prompt or the browser's install option. On iPhone/iPad, open the site in Safari, tap **Share**, then **Add to Home Screen**. The installed app caches its shell for offline opening; Firebase data changes still need a network connection.
 
 ## Current workflows
 

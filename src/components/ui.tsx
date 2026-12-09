@@ -10,7 +10,7 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 }
 
 export function Button({ variant = 'primary', loading, icon: Icon, size = 'md', children, className = '', disabled, ...rest }: BtnProps) {
-  const base = 'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100'
+  const base = 'interactive-control inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100'
   const sizes = size === 'sm' ? 'px-3 py-1.5 text-sm' : 'px-4 py-2.5 text-sm'
   const variants = {
     primary: 'bg-med text-white hover:bg-med-dark shadow-sm',
@@ -28,7 +28,7 @@ export function Button({ variant = 'primary', loading, icon: Icon, size = 'md', 
 
 export function Card({ children, className = '', hover }: { children: ReactNode; className?: string; hover?: boolean }) {
   return (
-    <div className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${hover ? 'transition duration-150 hover:-translate-y-0.5 hover:border-med/50 hover:shadow-md' : ''} ${className}`}>
+    <div className={`rounded-2xl border border-violet-100/80 bg-white p-5 shadow-[0_8px_28px_-24px_rgba(35,18,68,0.45)] ${hover ? 'premium-card' : ''} ${className}`}>
       {children}
     </div>
   )
@@ -176,7 +176,7 @@ export function EmergencyNote() {
       <TriangleAlert size={20} className="mt-0.5 shrink-0" aria-hidden />
       <p>
         <strong>In an emergency, contact your local emergency services or go to the nearest hospital immediately.</strong>{' '}
-        CareBridge coordinates access and practical support. It does not diagnose, prescribe, or guarantee outcomes.
+        MedBridge coordinates access and practical support. It does not diagnose, prescribe, or guarantee outcomes.
       </p>
     </div>
   )

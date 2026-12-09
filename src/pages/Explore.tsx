@@ -5,7 +5,7 @@ import { useStore } from '../lib/store'
 import { AREAS, SPECIALTIES } from '../lib/data'
 import type { ProviderKind } from '../lib/types'
 import { Card, Chip, Empty, inputCls, PageHeader } from '../components/ui'
-import { nearestCareBridgeArea } from '../lib/location'
+import { nearestMedBridgeArea } from '../lib/location'
 
 const kinds: { id: ProviderKind | 'all' | 'emergency'; label: string; icon: LucideIcon }[] = [
   { id: 'all', label: 'All', icon: Search },
@@ -46,7 +46,7 @@ export default function Explore() {
   const useLocation = () => {
     if (!navigator.geolocation) return setLocationMessage('Location is unavailable in this browser. Enter a Pune locality instead.')
     setLocating(true); setLocationMessage('')
-    navigator.geolocation.getCurrentPosition(({ coords }) => { setArea(nearestCareBridgeArea(coords.latitude, coords.longitude)); setLocationMessage('Showing providers near the closest supported locality.') ; setLocating(false) }, () => { setLocationMessage('Location permission was not available. Enter a Pune locality instead.'); setLocating(false) }, { timeout: 10000, maximumAge: 60000 })
+    navigator.geolocation.getCurrentPosition(({ coords }) => { setArea(nearestMedBridgeArea(coords.latitude, coords.longitude)); setLocationMessage('Showing providers near the closest supported locality.') ; setLocating(false) }, () => { setLocationMessage('Location permission was not available. Enter a Pune locality instead.'); setLocating(false) }, { timeout: 10000, maximumAge: 60000 })
   }
 
   return (
@@ -55,7 +55,7 @@ export default function Explore() {
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Provider type">
         {kinds.map((k) => (
           <button key={k.id} role="tab" aria-selected={kind === k.id} onClick={() => setParams(k.id === 'all' ? {} : { kind: k.id })}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${kind === k.id ? 'border-med bg-med text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-med'}`}>
+            className={`interactive-control inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${kind === k.id ? 'border-med bg-med text-white shadow-md shadow-violet-900/15' : 'border-slate-300 bg-white text-slate-700 hover:border-med hover:bg-violet-50'}`}>
             <k.icon size={18} />{k.label}
           </button>
         ))}

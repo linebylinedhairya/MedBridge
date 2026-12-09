@@ -10,5 +10,5 @@ const firebaseConfigured = [
 export function StoreProvider({ children }: { children: ReactNode }) {
   const demoSelected = typeof window !== 'undefined' && localStorage.getItem('carebridge-mode') === 'demo'
   if (!firebaseConfigured || demoSelected) return <DemoStoreProvider firebaseAvailable={firebaseConfigured}>{children}</DemoStoreProvider>
-  return <Suspense fallback={<div className="mx-auto max-w-md py-16 text-center text-sm text-slate-600">Starting CareBridge securely…</div>}><FirebaseStoreProvider>{children}</FirebaseStoreProvider></Suspense>
+  return <Suspense fallback={<div className="mx-auto max-w-md py-16 text-center text-sm text-slate-600">Starting MedBridge securely…</div>}><FirebaseStoreProvider>{children}</FirebaseStoreProvider></Suspense>
 }

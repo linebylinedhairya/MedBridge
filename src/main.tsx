@@ -8,7 +8,7 @@ import { I18nProvider } from './lib/i18n'
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}service-worker.js`).catch((error) => console.error('CareBridge offline support could not start:', error))
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}service-worker.js`).catch((error) => console.error('MedBridge offline support could not start:', error))
   })
 }
 

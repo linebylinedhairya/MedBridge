@@ -3,7 +3,7 @@ import { HandHeart, LocateFixed, MapPin, Star } from 'lucide-react'
 import { Card, Empty, PageHeader, inputCls } from '../components/ui'
 import { useStore } from '../lib/store'
 import { AREAS } from '../lib/data'
-import { nearestCareBridgeArea } from '../lib/location'
+import { nearestMedBridgeArea } from '../lib/location'
 import { useI18n } from '../lib/i18n'
 
 export default function Volunteers() {
@@ -18,7 +18,7 @@ export default function Volunteers() {
   const locate = () => {
     if (!navigator.geolocation) return setMessage('Location is unavailable. Enter a locality instead.')
     setLocating(true); setMessage('')
-    navigator.geolocation.getCurrentPosition(({ coords }) => { setArea(nearestCareBridgeArea(coords.latitude, coords.longitude)); setMessage('Showing volunteers near the closest supported locality.'); setLocating(false) }, () => { setMessage('Location permission was not available. Enter a locality instead.'); setLocating(false) }, { timeout: 10000, maximumAge: 60000 })
+    navigator.geolocation.getCurrentPosition(({ coords }) => { setArea(nearestMedBridgeArea(coords.latitude, coords.longitude)); setMessage('Showing volunteers near the closest supported locality.'); setLocating(false) }, () => { setMessage('Location permission was not available. Enter a locality instead.'); setLocating(false) }, { timeout: 10000, maximumAge: 60000 })
   }
   return <div>
     <PageHeader title={t('communityVolunteers')} subtitle="Find available volunteers by Pune locality. They coordinate practical, non-clinical support only." />
