@@ -24,7 +24,7 @@ export default function PatientDashboard() {
   ]
   return (
     <div className="space-y-8">
-      <PageHeader title={`Hello, ${me?.name.split(' ')[0]}`} subtitle="Your appointments, requests and support tasks at a glance." />
+      <PageHeader title={`${t('Hello')}, ${me?.name.split(' ')[0]}`} subtitle="Your appointments, requests and support tasks at a glance." />
       {disrupted.length > 0 && <Link to="/appointments" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-900"><AlertTriangle className="mt-0.5 shrink-0" size={20} /><span><strong>{disrupted.length} appointment{disrupted.length === 1 ? '' : 's'} need a replacement.</strong><span className="block text-sm">A doctor is unavailable. Review the change and choose another available provider or slot.</span></span></Link>}
       <div className="grid gap-4 sm:grid-cols-3">
         {stats.map((s) => (
@@ -44,16 +44,16 @@ export default function PatientDashboard() {
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold text-navy">Recent appointments</h2><Link to="/appointments" className="text-sm font-semibold text-med">View all</Link></div>
-          {a.length === 0 ? <p className="text-sm text-slate-500">No appointments yet.</p> : (
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold text-navy">{t('Recent appointments')}</h2><Link to="/appointments" className="text-sm font-semibold text-med">{t('View all')}</Link></div>
+          {a.length === 0 ? <p className="text-sm text-slate-500">{t('No appointments yet.')}</p> : (
             <ul className="divide-y divide-slate-100">{a.slice(0, 3).map((x) => (
               <li key={x.id} className="flex items-center justify-between gap-2 py-2.5 text-sm"><span><strong className="text-navy">{x.providerName}</strong><br />{x.date} · {x.slot}</span><StatusChip status={x.status} /></li>
             ))}</ul>
           )}
         </Card>
         <Card>
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold text-navy">Requests and support</h2><Link to="/assistance" className="text-sm font-semibold text-med">Track all</Link></div>
-          {r.length + supportTasks.length === 0 ? <p className="text-sm text-slate-500">No requests yet.</p> : (
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold text-navy">{t('Requests and support')}</h2><Link to="/assistance" className="text-sm font-semibold text-med">{t('Track all')}</Link></div>
+          {r.length + supportTasks.length === 0 ? <p className="text-sm text-slate-500">{t('No requests yet.')}</p> : (
             <ul className="divide-y divide-slate-100">
               {r.slice(0, 3).map((x) => <li key={x.id} className="flex items-center justify-between gap-2 py-2.5 text-sm"><span className="flex items-center gap-2 capitalize"><HeartPulse size={16} className="text-med" />{x.type} request</span><StatusChip status={x.status} /></li>)}
               {supportTasks.slice(0, 3).map((x) => <li key={x.id} className="flex items-center justify-between gap-2 py-2.5 text-sm"><span className="flex items-center gap-2"><HandHeart size={16} className="text-med" />{x.category}</span><StatusChip status={x.status} /></li>)}

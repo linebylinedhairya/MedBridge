@@ -5,6 +5,7 @@ import { useStore } from '../lib/store'
 import { home } from '../components/Layout'
 import { Button, Card, Field, inputCls } from '../components/ui'
 import { AREAS, SPECIALTIES } from '../lib/data'
+import { useI18n } from '../lib/i18n'
 
 const demo = [
   ['Patient', 'patient@carebridge.demo', 'demo1234'],
@@ -38,11 +39,12 @@ function useLogin(portal: 'general' | 'admin') {
 }
 
 export function Login() {
+  const { t } = useI18n()
   const f = useLogin('general')
   return (
     <div className="mx-auto max-w-md">
-      <h1 className="mb-1 text-2xl font-bold text-navy">Sign in</h1>
-      <p className="mb-6 text-slate-600">Patients, doctors and volunteers sign in here.</p>
+      <h1 className="mb-1 text-2xl font-bold text-navy">{t('Sign in')}</h1>
+      <p className="mb-6 text-slate-600">{t('Patients, doctors and volunteers sign in here.')}</p>
       <Card>
         <form onSubmit={f.submit} className="space-y-4" noValidate>
           <Field label="Email" required><input className={inputCls} type="email" autoComplete="email" value={f.email} onChange={(e) => f.setEmail(e.target.value)} required /></Field>
@@ -50,7 +52,7 @@ export function Login() {
           {f.error && <p role="alert" className="text-sm font-medium text-red-700">{f.error}</p>}
           <Button type="submit" className="w-full" loading={f.busy}>Sign in</Button>
         </form>
-        <p className="mt-4 text-sm text-slate-600">New here? <Link className="font-semibold text-med underline" to="/register">Create an account</Link></p>
+        <p className="mt-4 text-sm text-slate-600">{t('New here?')} <Link className="font-semibold text-med underline" to="/register">{t('Create an account')}</Link></p>
       </Card>
       {f.mode === 'demo' && <Card className="mt-4 bg-ice">
         <h2 className="font-bold text-navy">Demo accounts</h2>
@@ -71,19 +73,20 @@ export function Login() {
 }
 
 export function AdminLogin() {
+  const { t } = useI18n()
   const f = useLogin('admin')
   return (
     <div className="mx-auto max-w-md">
       <div className="mb-6 flex items-center gap-3">
         <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-navy text-white"><ShieldCheck size={26} /></span>
-        <div><h1 className="text-2xl font-bold text-navy">Admin portal</h1><p className="text-sm text-slate-600">Authorised reviewers only.</p></div>
+        <div><h1 className="text-2xl font-bold text-navy">{t('Admin portal')}</h1><p className="text-sm text-slate-600">{t('Authorised reviewers only.')}</p></div>
       </div>
       <Card>
         <form onSubmit={f.submit} className="space-y-4" noValidate>
           <Field label="Admin email" required><input className={inputCls} type="email" value={f.email} onChange={(e) => f.setEmail(e.target.value)} required /></Field>
           <Field label="Password" required><input className={inputCls} type="password" value={f.password} onChange={(e) => f.setPassword(e.target.value)} required /></Field>
           {f.error && <p role="alert" className="text-sm font-medium text-red-700">{f.error}</p>}
-          <Button type="submit" className="w-full" loading={f.busy}>Sign in as admin</Button>
+          <Button type="submit" className="w-full" loading={f.busy}>{t('Sign in as admin')}</Button>
         </form>
         {f.mode === 'demo' ? <p className="mt-4 rounded-lg bg-ice p-3 text-xs text-slate-700">Demo admin: admin@carebridge.demo / admin1234.</p> : <p className="mt-4 rounded-lg bg-ice p-3 text-xs text-slate-700">Admins are provisioned by the project owner. Registration never grants admin access.</p>}
       </Card>
@@ -92,6 +95,7 @@ export function AdminLogin() {
 }
 
 export function Register() {
+  const { t } = useI18n()
   const { register, toast } = useStore()
   const nav = useNavigate()
   const [role, setRole] = useState<'patient' | 'doctor' | 'volunteer'>('patient')
@@ -130,12 +134,12 @@ export function Register() {
   const roles = [['patient', 'Patient'], ['doctor', 'Doctor'], ['volunteer', 'Volunteer']] as const
   return (
     <div className="mx-auto max-w-lg">
-      <h1 className="mb-1 text-2xl font-bold text-navy">Create your account</h1>
-      <p className="mb-6 text-slate-600">Choose how you will use MedBridge.</p>
+      <h1 className="mb-1 text-2xl font-bold text-navy">{t('Create your account')}</h1>
+      <p className="mb-6 text-slate-600">{t('Choose how you will use MedBridge.')}</p>
       <div role="radiogroup" aria-label="Account type" className="mb-4 grid grid-cols-3 gap-2">
         {roles.map(([r, label]) => (
           <button key={r} type="button" role="radio" aria-checked={role === r} onClick={() => setRole(r)}
-            className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${role === r ? 'border-med bg-ice text-navy' : 'border-slate-300 bg-white text-slate-600 hover:border-med'}`}>{label}</button>
+            className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${role === r ? 'border-med bg-ice text-navy' : 'border-slate-300 bg-white text-slate-600 hover:border-med'}`}>{t(label)}</button>
         ))}
       </div>
       <Card>
@@ -156,7 +160,7 @@ export function Register() {
           )}
           <Button type="submit" className="w-full" loading={busy}>{role === 'doctor' ? 'Submit application' : 'Create account'}</Button>
         </form>
-        <p className="mt-4 text-sm text-slate-600">Already registered? <Link className="font-semibold text-med underline" to="/login">Sign in</Link></p>
+        <p className="mt-4 text-sm text-slate-600">{t('Already registered?')} <Link className="font-semibold text-med underline" to="/login">{t('Sign in')}</Link></p>
       </Card>
     </div>
   )

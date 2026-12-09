@@ -15,6 +15,15 @@ interface NavItem { to: string; label: string; icon: LucideIcon }
 const navKey: Record<string, string> = { Dashboard: 'dashboard', Explore: 'explore', Volunteers: 'volunteers', Appointments: 'appointments', Transport: 'transport', 'Get help': 'getHelp', Tasks: 'tasks', Verification: 'verification' }
 const navText = (label: string, t: (key: string) => string) => t(navKey[label] ?? label)
 
+const quickNavFor = (role: Role | undefined): NavItem[] => {
+  const all = navFor(role)
+  const preferred = role === 'patient' ? ['/patient/dashboard', '/explore', '/appointments', '/assistance']
+    : role === 'doctor' ? ['/doctor/dashboard', '/doctor/verification']
+      : role === 'volunteer' ? ['/volunteer/dashboard', '/explore']
+        : ['/explore', '/assistance', '/volunteers', '/volunteer/dashboard']
+  return preferred.map((path) => all.find((item) => item.to === path)).filter((item): item is NavItem => Boolean(item))
+}
+
 const navFor = (role: Role | undefined): NavItem[] => {
   const pub: NavItem[] = [{ to: '/explore', label: 'Explore', icon: Search }]
   if (role === 'patient') return [
@@ -101,7 +110,7 @@ function ProfileMenu() {
             <p className="text-xs capitalize text-slate-500">{me.role} account</p>
           </div>
           <label className="mt-2 flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm text-slate-700"><span>{t('largeText')}</span><input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} aria-label={t('largeText')} /></label>
-          {mode === 'demo' && <button onClick={() => { resetDemo(); setOpen(false) }} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">Reset demo data</button>}
+          {mode === 'demo' && <button onClick={() => { if (window.confirm('Reset the fictional judge data for this browser? Your demo role will stay signed in.')) resetDemo(); setOpen(false) }} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">Reset demo data</button>}
           {firebaseAvailable && <button onClick={() => switchMode(mode === 'demo' ? 'firebase' : 'demo')} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">{mode === 'demo' ? 'Use Firebase account' : 'Switch to Judge Demo'}</button>}
           <button onClick={() => { logout(); setOpen(false); nav('/') }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-red-700 hover:bg-red-50"><LogOut size={18} />Sign out</button>
         </div>
@@ -117,6 +126,7 @@ export function Shell() {
   const loc = useLocation()
   useEffect(() => setMenu(false), [loc.pathname])
   const items = navFor(me?.role)
+  const quickItems = quickNavFor(me?.role)
   const link = ({ isActive }: { isActive: boolean }) =>
     `interactive-control flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-ice text-navy' : 'text-slate-600 hover:bg-violet-50 hover:text-navy'}`
   return (
@@ -154,7 +164,12 @@ export function Shell() {
         )}
       </header>
       <a href="#main-content" className="sr-only z-50 rounded bg-white p-3 text-navy focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to main content</a>
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 fade-up" key={loc.pathname}><Outlet /></main>
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 pb-24 fade-up md:pb-8" key={loc.pathname}><Outlet /></main>
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-violet-100 bg-white/95 px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-20px_rgba(35,18,68,.45)] backdrop-blur md:hidden" aria-label="Quick navigation">
+        <div className="mx-auto grid max-w-lg gap-1" style={{ gridTemplateColumns: `repeat(${Math.max(quickItems.length, 1)}, minmax(0, 1fr))` }}>
+          {quickItems.map((item) => <NavLink key={item.to} to={item.to} aria-label={navText(item.label, t)} className={({ isActive }) => `flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold transition-colors ${isActive ? 'bg-ice text-med' : 'text-slate-600 hover:bg-violet-50'}`}><item.icon size={19} aria-hidden /><span className="max-w-full truncate">{navText(item.label, t)}</span></NavLink>)}
+        </div>
+      </nav>
       <footer className="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">
         MedBridge hackathon demo · Pune, Maharashtra · Sample data only · Not a medical service. Does not diagnose or prescribe.
       </footer>
@@ -181,7 +196,7 @@ export function AdminShell() {
   const { language, setLanguage, largeText, setLargeText, t } = useI18n()
   const nav = useNavigate()
   const link = ({ isActive }: { isActive: boolean }) =>
-    `interactive-control flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-white text-navy' : 'text-violet-100 hover:bg-white/10'}`
+    `interactive-control flex min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-white text-navy' : 'text-violet-100 hover:bg-white/10'}`
   return (
     <div className="flex min-h-screen flex-col">
       <DemoBanner />
@@ -193,8 +208,8 @@ export function AdminShell() {
           </div>
           <label className="mb-3 block px-2 text-xs text-blue-100">{t('Language')}<select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'hi' | 'mr')} className="mt-1 w-full rounded-lg border border-white/20 bg-white p-2 text-sm text-navy"><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></label>
           <label className="mb-3 flex items-center justify-between gap-2 px-2 text-xs text-blue-100"><span>{t('Larger text')}</span><input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} aria-label={t('Larger text')} /></label>
-          <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Admin">
-            {adminNav.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={18} />{t(i.label)}</NavLink>)}
+          <nav className="grid grid-cols-2 gap-1 md:flex md:flex-col" aria-label="Admin">
+            {adminNav.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon className="shrink-0" size={18} /><span>{t(i.label)}</span></NavLink>)}
           </nav>
           <button onClick={() => { logout(); nav('/admin/login') }} className="mt-6 hidden w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-100 hover:bg-white/10 md:flex"><LogOut size={18} />{t('Sign out')}</button>
         </aside>

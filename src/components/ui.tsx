@@ -11,6 +11,7 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 }
 
 export function Button({ variant = 'primary', loading, icon: Icon, size = 'md', children, className = '', disabled, ...rest }: BtnProps) {
+  const { t } = useI18n()
   const base = 'interactive-control inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100'
   const sizes = size === 'sm' ? 'px-3 py-1.5 text-sm' : 'px-4 py-2.5 text-sm'
   const variants = {
@@ -22,7 +23,7 @@ export function Button({ variant = 'primary', loading, icon: Icon, size = 'md', 
   return (
     <button className={`${base} ${sizes} ${variants} ${className}`} disabled={disabled || loading} aria-busy={loading} {...rest}>
       {loading ? <LoaderCircle size={18} className="animate-spin" aria-hidden /> : Icon ? <Icon size={18} aria-hidden /> : null}
-      {children}
+      {typeof children === 'string' ? t(children) : children}
     </button>
   )
 }
@@ -43,10 +44,11 @@ const chipColors: Record<string, string> = {
   grey: 'bg-slate-100 text-slate-700 border-slate-200',
 }
 export function Chip({ tone = 'grey', children, icon: Icon }: { tone?: keyof typeof chipColors; children: ReactNode; icon?: LucideIcon }) {
+  const { t } = useI18n()
   return (
     <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${chipColors[tone]}`}>
       {Icon && <Icon size={14} aria-hidden />}
-      {children}
+      {typeof children === 'string' ? t(children) : children}
     </span>
   )
 }
@@ -62,22 +64,25 @@ export const StatusChip = ({ status }: { status: string }) => { const { t } = us
 export function DemoBanner() {
   const { mode } = useStore()
   const { t } = useI18n()
+  const copy = mode === 'demo' ? t('Judge demo: providers, donors, slots and tasks are fictional sample data saved in this browser.') : t('Firebase account: records are shared through Firebase; donor examples and available appointment slots may be sample data.')
+  const [heading, ...details] = copy.split(':')
   return (
     <div className="bg-amber-50 border-b border-amber-200 text-amber-900 text-xs sm:text-sm px-4 py-2 text-center" role="note">
-      {mode === 'demo' ? <><strong>{t('Judge demo: providers, donors, slots and tasks are fictional sample data saved in this browser.').split(':')[0]}:</strong>{t('Judge demo: providers, donors, slots and tasks are fictional sample data saved in this browser.').split(':').slice(1).join(':')}</> : <><strong>{t('Firebase account: records are shared through Firebase; donor examples and available appointment slots may be sample data.').split(':')[0]}:</strong>{t('Firebase account: records are shared through Firebase; donor examples and available appointment slots may be sample data.').split(':').slice(1).join(':')}</>}
+      <strong>{heading}:</strong>{details.join(':')}
     </div>
   )
 }
 
 export function Field({ label, required, hint, error, children }: { label: string; required?: boolean; hint?: string; error?: string; children: ReactNode }) {
+  const { t } = useI18n()
   return (
     <label className="block">
       <span className="mb-1 block text-sm font-semibold text-navy">
-        {label} {required && <span className="text-red-600" aria-label="required">*</span>}
+        {t(label)} {required && <span className="text-red-600" aria-label={t('required')}>*</span>}
       </span>
       {children}
-      {hint && !error && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
-      {error && <span role="alert" className="mt-1 block text-xs font-medium text-red-700">{error}</span>}
+      {hint && !error && <span className="mt-1 block text-xs text-slate-500">{t(hint)}</span>}
+      {error && <span role="alert" className="mt-1 block text-xs font-medium text-red-700">{t(error)}</span>}
     </label>
   )
 }
@@ -113,6 +118,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
 }
 
 export function Timeline({ steps, current, failed }: { steps: string[]; current: number; failed?: boolean }) {
+  const { t } = useI18n()
   return (
     <ol className="flex flex-wrap items-center gap-x-2 gap-y-2" aria-label="Progress">
       {steps.map((s, i) => {
@@ -123,7 +129,7 @@ export function Timeline({ steps, current, failed }: { steps: string[]; current:
             <span className={`flex h-6 w-6 items-center justify-center rounded-full border text-xs font-bold ${failed && active ? 'border-red-400 bg-red-50 text-red-700' : done ? 'border-emerald-500 bg-emerald-500 text-white' : active ? 'border-med bg-med text-white' : 'border-slate-300 bg-white text-slate-400'}`}>
               {done ? <CircleCheck size={14} aria-hidden /> : i + 1}
             </span>
-            <span className={`text-xs sm:text-sm ${active ? 'font-semibold text-navy' : done ? 'text-slate-700' : 'text-slate-400'}`}>{s}</span>
+            <span className={`text-xs sm:text-sm ${active ? 'font-semibold text-navy' : done ? 'text-slate-700' : 'text-slate-400'}`}>{t(s)}</span>
             {i < steps.length - 1 && <span className="hidden h-px w-4 bg-slate-300 sm:block" aria-hidden />}
           </li>
         )
@@ -133,21 +139,24 @@ export function Timeline({ steps, current, failed }: { steps: string[]; current:
 }
 
 export function Modal({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const { t } = useI18n()
   const ref = useRef<HTMLDivElement>(null)
+  const closeRef = useRef(onClose)
+  useEffect(() => { closeRef.current = onClose }, [onClose])
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current()
     document.addEventListener('keydown', onKey)
     ref.current?.focus()
     return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open])
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 p-4 sm:items-center fade-up" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t(title)} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <div className="mb-3 flex items-start justify-between gap-3">
-          <h2 className="text-lg font-bold text-navy">{title}</h2>
-          <button onClick={onClose} aria-label="Close dialog" className="rounded-md p-1 text-slate-500 hover:bg-slate-100"><X size={20} /></button>
+          <h2 className="text-lg font-bold text-navy">{t(title)}</h2>
+          <button onClick={onClose} aria-label={t('Close dialog')} className="rounded-md p-1 text-slate-500 hover:bg-slate-100"><X size={20} /></button>
         </div>
         {children}
       </div>
@@ -175,12 +184,13 @@ export function Toasts() {
 }
 
 export function EmergencyNote() {
+  const { t } = useI18n()
   return (
     <div className="flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900" role="note">
       <TriangleAlert size={20} className="mt-0.5 shrink-0" aria-hidden />
       <p>
-        <strong>In an emergency, contact your local emergency services or go to the nearest hospital immediately.</strong>{' '}
-        MedBridge coordinates access and practical support. It does not diagnose, prescribe, or guarantee outcomes.
+        <strong>{t('In an emergency, contact your local emergency services or go to the nearest hospital immediately.')}</strong>{' '}
+        {t('MedBridge coordinates access and practical support. It does not diagnose, prescribe, or guarantee outcomes.')}
       </p>
     </div>
   )

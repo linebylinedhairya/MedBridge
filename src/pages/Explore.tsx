@@ -6,6 +6,7 @@ import { AREAS, SPECIALTIES } from '../lib/data'
 import type { ProviderKind } from '../lib/types'
 import { Card, Chip, Empty, inputCls, PageHeader } from '../components/ui'
 import { nearestMedBridgeArea } from '../lib/location'
+import { useI18n } from '../lib/i18n'
 
 const kinds: { id: ProviderKind | 'all' | 'emergency'; label: string; icon: LucideIcon }[] = [
   { id: 'all', label: 'All', icon: Search },
@@ -19,6 +20,7 @@ const kinds: { id: ProviderKind | 'all' | 'emergency'; label: string; icon: Luci
 ]
 
 export default function Explore() {
+  const { t } = useI18n()
   const { providers, appointments, ratings } = useStore()
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState('')
@@ -52,11 +54,11 @@ export default function Explore() {
   return (
     <div>
       <PageHeader title="Explore healthcare" subtitle="Search sample doctors, hospitals, clinics, pharmacies, labs and blood banks in Pune." />
-      <div className="mb-4 flex gap-2 overflow-x-auto px-1 py-1" role="tablist" aria-label="Provider type">
+      <div className="mb-4 flex gap-2 overflow-x-auto px-1 py-1" role="tablist" aria-label={t('Provider type')}>
         {kinds.map((k) => (
           <button key={k.id} role="tab" aria-selected={kind === k.id} onClick={() => setParams(k.id === 'all' ? {} : { kind: k.id })}
             className={`provider-kind-tab relative inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors duration-200 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-med/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f8f7fc] ${kind === k.id ? 'z-[1] border-med bg-med text-white shadow-md shadow-violet-900/15' : 'border-slate-300 bg-white text-slate-700 hover:z-[1] hover:border-med hover:bg-violet-50'}`}>
-            <k.icon size={18} />{k.label}
+            <k.icon size={18} />{t(k.label)}
           </button>
         ))}
       </div>
@@ -64,30 +66,30 @@ export default function Explore() {
       <div className="mb-6 flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input className={`${inputCls} pl-10`} placeholder="Search by name, specialty or area" aria-label="Search providers" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className={`${inputCls} pl-10`} placeholder={t('Search by name, specialty or area')} aria-label={t('Search providers')} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="flex gap-2 sm:w-[21rem]">
-          <input className={inputCls} list="carebridge-localities" placeholder="Locality, e.g. Kothrud" aria-label="Search locality" value={area} onChange={(e) => setArea(e.target.value)} />
+          <input className={inputCls} list="carebridge-localities" placeholder={t('Locality, e.g. Kothrud')} aria-label={t('Search locality')} value={area} onChange={(e) => setArea(e.target.value)} />
           <datalist id="carebridge-localities">{AREAS.map((item) => <option key={item} value={item} />)}</datalist>
           <button type="button" onClick={useLocation} disabled={locating} title="Use my location" aria-label="Use my location" className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-navy hover:border-med disabled:opacity-50"><LocateFixed size={19} /></button>
         </div>
         <button onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-navy transition hover:border-med">
-          <SlidersHorizontal size={18} />Filters
+          <SlidersHorizontal size={18} />{t('Filters')}
         </button>
       </div>
       {showFilters && (
         <Card className="fade-up mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="text-sm font-semibold text-navy">Specialty
-            <select className={`${inputCls} mt-1 font-normal`} value={specialty} onChange={(e) => setSpecialty(e.target.value)}><option value="">Any</option>{SPECIALTIES.map((s) => <option key={s}>{s}</option>)}</select></label>
-          <label className="text-sm font-semibold text-navy">Consultation type
-            <select className={`${inputCls} mt-1 font-normal`} value={mode} onChange={(e) => setMode(e.target.value)}><option value="">Any</option><option value="online">Online</option><option value="offline">In person</option></select></label>
-          <label className="flex items-end gap-2 pb-2 text-sm font-semibold text-navy"><input type="checkbox" className="h-5 w-5" checked={onlyAvail} onChange={(e) => setOnlyAvail(e.target.checked)} />Has open sample slots</label>
+          <label className="text-sm font-semibold text-navy">{t('Specialty')}
+            <select className={`${inputCls} mt-1 font-normal`} value={specialty} onChange={(e) => setSpecialty(e.target.value)}><option value="">{t('Any')}</option>{SPECIALTIES.map((s) => <option key={s}>{t(s)}</option>)}</select></label>
+          <label className="text-sm font-semibold text-navy">{t('Consultation type')}
+            <select className={`${inputCls} mt-1 font-normal`} value={mode} onChange={(e) => setMode(e.target.value)}><option value="">{t('Any')}</option><option value="online">{t('Online')}</option><option value="offline">{t('In person')}</option></select></label>
+          <label className="flex items-end gap-2 pb-2 text-sm font-semibold text-navy"><input type="checkbox" className="h-5 w-5" checked={onlyAvail} onChange={(e) => setOnlyAvail(e.target.checked)} />{t('Has open sample slots')}</label>
         </Card>
       )}
 
       {locationMessage && <p className="mb-3 text-xs text-slate-500" role="status">{locationMessage}</p>}
 
-      <p className="mb-3 text-sm text-slate-600" aria-live="polite">{list.length} result{list.length === 1 ? '' : 's'}</p>
+      <p className="mb-3 text-sm text-slate-600" aria-live="polite">{list.length} {t('results')}</p>
       {list.length === 0 ? (
         <Empty icon={Search} title="No providers match" text="Try removing a filter or searching a different area." />
       ) : (
@@ -103,10 +105,10 @@ export default function Explore() {
                 </div>
                 {p.specialty && <p className="text-sm text-med">{p.specialty}{p.experience ? ` · ${p.experience} yrs` : ''}</p>}
                 <p className="mt-1 flex items-center gap-1 text-sm text-slate-600"><MapPin size={16} aria-hidden />{p.area}, Pune</p>
-                {p.kind === 'doctor' && <p className="mt-2 text-xs text-slate-600"><strong>Hours:</strong> {p.slots.slice(0, 4).join(' · ')}{p.slots.length > 4 ? '…' : ''}</p>}
+                {p.kind === 'doctor' && <p className="mt-2 text-xs text-slate-600"><strong>{t('Hours')}:</strong> {p.slots.slice(0, 4).join(' · ')}{p.slots.length > 4 ? '…' : ''}</p>}
                 <div className="mt-3 flex flex-wrap gap-1.5">
-                  <Chip tone="green" icon={BadgeCheck}>Verified (demo)</Chip>
-                  <Chip tone="grey">{p.kind === 'bloodbank' ? 'Blood bank' : p.kind}</Chip>
+                  <Chip tone="green" icon={BadgeCheck}>{t('Verified (demo)')}</Chip>
+                  <Chip tone="grey">{t(p.kind === 'bloodbank' ? 'Blood banks' : p.kind === 'doctor' ? 'Doctors' : p.kind === 'hospital' ? 'Hospitals' : p.kind === 'clinic' ? 'Clinics' : p.kind === 'pharmacy' ? 'Pharmacies' : 'Labs')}</Chip>
                   {p.modes.includes('online') && <Chip tone="blue" icon={Video}>Online</Chip>}
                   {p.emergency && <Chip tone="red" icon={Siren}>Emergency desk</Chip>}
                 </div>

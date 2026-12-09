@@ -56,6 +56,7 @@ export const seedDonors: Donor[] = [
 
 const now = () => new Date().toISOString()
 const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
+const pastDay = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString() }
 
 export const seedAppointments: Appointment[] = [
   { id: 'a1', patientId: 'u-patient', patientName: 'Priya Sharma (Demo)', providerId: 'd1', providerName: 'Dr. Asha Verma (Sample)', mode: 'online', date: day(1), slot: '10:00', status: 'Requested', reason: 'Follow-up consultation', createdAt: now() },
@@ -70,6 +71,12 @@ export const seedTasks: Task[] = [
   { id: 't1', patientId: 'u-patient', patientName: 'Priya Sharma (Demo)', category: 'Hospital transport', area: 'Kothrud', details: 'Need a ride to a hospital check-up and back. Can walk with support.', status: 'Available', createdAt: now(), updatedAt: now() },
   { id: 't2', patientId: 'x1', patientName: 'Sample Patient B', category: 'Medical supplies', area: 'Baner', details: 'Pick up already-prescribed supplies from a pharmacy and deliver to home.', status: 'Available', createdAt: now(), updatedAt: now() },
   { id: 't3', patientId: 'x2', patientName: 'Sample Patient C', category: 'Elderly care', area: 'Baner', details: 'Companionship and light help for an elderly relative for two hours.', status: 'Available', createdAt: now(), updatedAt: now() },
+  { id: 't-done-1', patientId: 'x3', patientName: 'Sample Patient D', category: 'Medical supplies', area: 'Baner', details: 'Completed sample pharmacy pickup.', status: 'Completed', volunteerId: 'u-vol', volunteerName: 'Arjun Rao (Demo Volunteer)', progressNote: 'Supplies delivered to the family.', createdAt: pastDay(8), updatedAt: pastDay(7) },
+  { id: 't-done-2', patientId: 'x4', patientName: 'Sample Patient E', category: 'Hospital transport', area: 'Baner', details: 'Completed sample ride to a follow-up visit.', status: 'Completed', volunteerId: 'u-vol', volunteerName: 'Arjun Rao (Demo Volunteer)', progressNote: 'Patient reached the clinic safely.', createdAt: pastDay(6), updatedAt: pastDay(6) },
+  { id: 't-done-3', patientId: 'x5', patientName: 'Sample Patient F', category: 'Elderly care', area: 'Baner', details: 'Completed sample check-in visit.', status: 'Completed', volunteerId: 'u-vol', volunteerName: 'Arjun Rao (Demo Volunteer)', progressNote: 'Visit completed with the family.', createdAt: pastDay(4), updatedAt: pastDay(4) },
+  { id: 't-done-4', patientId: 'x6', patientName: 'Sample Patient G', category: 'Medical supplies', area: 'Kothrud', details: 'Completed sample supplies delivery.', status: 'Completed', volunteerId: 'vol2', volunteerName: 'Maya Desai (Sample Volunteer)', progressNote: 'Delivery confirmed.', createdAt: pastDay(5), updatedAt: pastDay(5) },
+  { id: 't-done-5', patientId: 'x7', patientName: 'Sample Patient H', category: 'Hospital transport', area: 'Kothrud', details: 'Completed sample hospital ride.', status: 'Completed', volunteerId: 'vol2', volunteerName: 'Maya Desai (Sample Volunteer)', progressNote: 'Ride completed.', createdAt: pastDay(2), updatedAt: pastDay(2) },
+  { id: 't-done-6', patientId: 'x8', patientName: 'Sample Patient I', category: 'Elderly care', area: 'Viman Nagar', details: 'Completed sample companionship visit.', status: 'Completed', volunteerId: 'vol3', volunteerName: 'Ishaan Shah (Sample Volunteer)', progressNote: 'Visit completed.', createdAt: pastDay(3), updatedAt: pastDay(3) },
 ]
 
 export const seedApplications: DoctorApplication[] = [
