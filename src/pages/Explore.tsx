@@ -100,7 +100,7 @@ export default function Explore() {
             const body = (
               <Card hover className="h-full">
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="font-bold text-navy">{p.name}</h2>
+                  <div className="flex min-w-0 items-center gap-3">{p.kind === 'doctor' && p.photoURL && <img src={p.photoURL} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />}<h2 className="font-bold text-navy">{p.name}</h2></div>
                   {currentRating > 0 && <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-slate-700"><Star size={16} className="fill-amber-400 text-amber-500" aria-hidden />{currentRating.toFixed(1)}</span>}
                 </div>
                 {p.specialty && <p className="text-sm text-med">{p.specialty}{p.experience ? ` · ${p.experience} yrs` : ''}</p>}

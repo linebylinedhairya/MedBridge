@@ -79,6 +79,7 @@ export default function DoctorProfile() {
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-4 lg:col-span-2">
           <Card>
+            {p.photoURL && <img src={p.photoURL} alt={`${p.name} profile`} className="mb-4 h-32 w-32 rounded-full object-cover ring-1 ring-violet-100" />}
             <h1 className="text-2xl font-bold text-navy">{p.name}</h1>
             {p.specialty && <p className="text-med">{p.specialty}</p>}
             <div className="mt-3 flex flex-wrap gap-1.5">
