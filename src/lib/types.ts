@@ -11,6 +11,7 @@ export interface User {
   area?: string
   providerId?: string // linked doctor listing once approved
   about?: string
+  photoURL?: string
   rating?: number
   reviewCount?: number
 }
@@ -31,6 +32,7 @@ export interface Provider {
   available?: boolean
   emergency?: boolean
   about: string
+  photoURL?: string
   slots: string[]
   availableDays?: number[] // JavaScript weekdays, 0 = Sunday
 }

@@ -6,7 +6,7 @@ import {
 import {
   createUserWithEmailAndPassword, deleteUser, onAuthStateChanged, signInWithEmailAndPassword, signOut,
 } from 'firebase/auth'
-import { getBytes, ref as storageRef, uploadBytes } from 'firebase/storage'
+import { getBytes, getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage'
 import type {
   Appointment, ApptStatus, AssistRequest, AssistStatus, AuditLog, DoctorApplication, DoctorComplaint, DoctorComplaintStatus, Donor, Notice,
   Provider, Rating, Role, Task, TaskStatus, TransportRequest, User, VerifStatus, VolunteerProfile,
@@ -311,6 +311,7 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
           id: providerId, ownerUid: app.userId, kind: 'doctor', name: app.name, specialty: app.specialty,
           area: app.area, modes: ['online', 'offline'], rating: 0, experience: app.experience,
           verified: true, about: 'Profile submitted for manual review.', slots: ['10:00', '11:00', '15:00', '16:00'], availableDays: [1, 2, 3, 4, 5],
+          ...(state.users.find((user) => user.id === app.userId)?.photoURL ? { photoURL: state.users.find((user) => user.id === app.userId)?.photoURL } : {}),
         }
         batch.set(doc(db, 'providers', providerId), provider)
         batch.update(doc(db, 'users', app.userId), { providerId })
@@ -410,6 +411,18 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
     setDoctorAvailability: async (slots, availableDays) => {
       if (!me?.providerId || me.role !== 'doctor') throw new Error('A verified doctor profile is required to edit availability.')
       await updateDoc(doc(db, 'providers', me.providerId), { slots, availableDays })
+    },
+    setDoctorPhoto: async (file) => {
+      if (!me || me.role !== 'doctor' || auth.currentUser?.uid !== me.id) throw new Error('Sign in with your doctor account to update your photo.')
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Choose a JPG, PNG or WebP image.')
+      if (file.size > 5 * 1024 * 1024) throw new Error('Choose an image no larger than 5 MB.')
+      const photoRef = storageRef(storage, `doctor-profile-photos/${me.id}/profile`)
+      await uploadBytes(photoRef, file, { contentType: file.type })
+      const photoURL = await getDownloadURL(photoRef)
+      const batch = writeBatch(db)
+      batch.update(doc(db, 'users', me.id), { photoURL })
+      if (me.providerId) batch.update(doc(db, 'providers', me.providerId), { photoURL })
+      await batch.commit()
     },
     setDoctorOnline: async (available) => {
       if (!me?.providerId || me.role !== 'doctor') throw new Error('A verified doctor profile is required.')

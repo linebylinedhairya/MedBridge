@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, CalendarDays, Hourglass, MapPinned, Video, Star } from 'lucide-react'
+import { BadgeCheck, CalendarDays, Hourglass, MapPinned, Video, Star, ImagePlus, UserRound } from 'lucide-react'
 import { useStore } from '../lib/store'
 import type { Appointment } from '../lib/types'
 import { Button, Card, Empty, Field, inputCls, Modal, PageHeader, StatusChip, Timeline } from '../components/ui'
@@ -10,6 +10,33 @@ function useVerification() {
   // Seeded demo doctor has an approved listing but no application record.
   const status = myApplication?.status ?? (me?.providerId ? 'Approved' : 'Submitted')
   return { status, app: myApplication, approved: status === 'Approved' && !!me?.providerId }
+}
+
+function DoctorPhotoCard({ photoURL, name }: { photoURL?: string; name: string }) {
+  const { setDoctorPhoto, toast, mode } = useStore()
+  const [saving, setSaving] = useState(false)
+  return <Card className="mb-6">
+    <h2 className="font-bold text-navy">Doctor profile photo</h2>
+    <p className="mt-1 text-sm text-slate-600">Add a clear photo so patients can recognize you on your public profile.</p>
+    {mode === 'firebase' ? <div className="mt-4 flex flex-wrap items-center gap-4">
+      <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ice text-med ring-1 ring-violet-100">
+        {photoURL ? <img src={photoURL} alt={`${name} profile`} className="h-full w-full object-cover" /> : <UserRound size={34} aria-hidden />}
+      </div>
+      <label className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:border-med ${saving ? 'pointer-events-none opacity-60' : ''}`}>
+        <ImagePlus size={17} />{saving ? 'Uploading photo…' : photoURL ? 'Change photo' : 'Upload photo'}
+        <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={async (event) => {
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          if (!file) return
+          setSaving(true)
+          try { await setDoctorPhoto(file); toast('success', 'Your profile photo is updated.') }
+          catch (error) { toast('error', error instanceof Error ? error.message : 'Could not upload your photo.') }
+          finally { setSaving(false) }
+        }} />
+      </label>
+      <span className="text-xs text-slate-500">JPG, PNG or WebP · up to 5 MB</span>
+    </div> : <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Sign in with a Firebase doctor account to upload a public profile photo.</p>}
+  </Card>
 }
 
 export function DoctorDashboard() {
@@ -31,6 +58,7 @@ export function DoctorDashboard() {
     return (
       <div>
         <PageHeader title="Appointment requests" />
+        <DoctorPhotoCard photoURL={provider?.photoURL ?? me?.photoURL} name={provider?.name ?? me?.name ?? 'Doctor'} />
         <Empty icon={Hourglass} title={status === 'Suspended' || provider?.suspended ? 'Your listing is suspended' : 'Your account is not verified yet'}
           text="Only approved doctors appear in the directory and receive booking requests. Check your verification status."
           action={<Link to="/doctor/verification"><Button>View verification status</Button></Link>} />
@@ -51,6 +79,7 @@ export function DoctorDashboard() {
   return (
     <div>
       <PageHeader title="Appointment requests" subtitle="Updates here are shown to the patient immediately." action={<span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800"><BadgeCheck size={18} />Verified</span>} />
+      <DoctorPhotoCard photoURL={provider?.photoURL ?? me?.photoURL} name={provider?.name ?? me?.name ?? 'Doctor'} />
       <Card className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-navy">Clinic availability</h2><p className="mt-1 text-sm text-slate-600">{provider?.available === false ? 'Patients cannot book while you are marked unavailable.' : 'Mark yourself unavailable if you cannot attend. Affected patients will see the disruption and can rebook.'}</p></div><Button variant={provider?.available === false ? 'secondary' : 'danger'} onClick={async () => { try { const count = await setDoctorOnline(provider?.available === false); toast('success', provider?.available === false ? 'You are marked available for new bookings.' : `You are unavailable. ${count} active appointment${count === 1 ? '' : 's'} marked disrupted.`) } catch (e) { toast('error', e instanceof Error ? e.message : 'Could not update availability.') } }}>{provider?.available === false ? 'Mark available' : `Mark unavailable${affectedCount ? ` · ${affectedCount} affected` : ''}`}</Button></div>
       </Card>

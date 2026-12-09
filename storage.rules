@@ -17,6 +17,12 @@ service firebase.storage {
       allow get: if admin();
       allow list, update, delete: if false;
     }
+    match /doctor-profile-photos/{uid}/profile {
+      allow read: if true;
+      allow create, update: if doctorOwner(uid) && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/jpeg|image/png|image/webp');
+      allow delete: if doctorOwner(uid);
+    }
     match /donor-proof/{uid}/{fileName} {
       allow create: if doctorOwner(uid) && request.resource.size < 10 * 1024 * 1024
         && request.resource.contentType.matches('application/pdf|image/jpeg|image/png');

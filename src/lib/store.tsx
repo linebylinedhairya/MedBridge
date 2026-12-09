@@ -85,6 +85,7 @@ export interface Store extends DB {
   setDoctorOnline: (available: boolean) => Promise<number>
   rescheduleAppointment: (id: string, providerId: string, date: string, slot: string) => Promise<void>
   setDoctorAvailability: (slots: string[], availableDays: number[]) => MaybePromise<void>
+  setDoctorPhoto: (file: File) => MaybePromise<void>
   submitRating: (v: { targetType: 'doctor'; appointmentId: string; rating: number; comment: string } | { targetType: 'volunteer'; taskId: string; rating: number; comment: string }) => MaybePromise<void>
   downloadLicense: (applicationId: string) => Promise<void>
   bookTransport: (v: Omit<TransportRequest, 'id' | 'patientId' | 'patientName' | 'hospitalName' | 'status' | 'createdAt'>) => MaybePromise<void>
@@ -339,6 +340,7 @@ export function DemoStoreProvider({ children, firebaseAvailable = false }: { chi
       if (!me?.providerId) throw new Error('A verified doctor profile is required to edit availability.')
       setDb((d) => ({ ...d, providers: d.providers.map((provider) => provider.id === me.providerId ? { ...provider, slots, availableDays } : provider) }))
     },
+    setDoctorPhoto: async () => { throw new Error('Profile photo uploads require a Firebase doctor account.') },
     setDoctorOnline: async (available) => {
       if (!me?.providerId || me.role !== 'doctor') throw new Error('A verified doctor profile is required.')
       const affected = db.appointments.filter((a) => a.providerId === me.providerId && a.date >= new Date().toISOString().slice(0, 10) && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status))
