@@ -2,23 +2,25 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, CalendarDays, ClipboardList, Droplet, HandHeart, HeartPulse, Pill, Search } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { Card, EmergencyNote, PageHeader, StatusChip } from '../components/ui'
+import { useI18n } from '../lib/i18n'
 
 export default function PatientDashboard() {
+  const { t } = useI18n()
   const { me, appointments, assists, tasks } = useStore()
   const a = appointments.filter((x) => x.patientId === me?.id)
   const r = assists.filter((x) => x.patientId === me?.id)
-  const t = tasks.filter((x) => x.patientId === me?.id)
+  const supportTasks = tasks.filter((x) => x.patientId === me?.id)
   const disrupted = a.filter((x) => x.status === 'Disrupted')
   const stats = [
-    { icon: CalendarDays, label: 'Upcoming appointments', n: a.filter((x) => ['Requested', 'Confirmed', 'Rescheduled'].includes(x.status)).length },
-    { icon: ClipboardList, label: 'Active medical requests', n: r.filter((x) => !['Completed', 'Cancelled'].includes(x.status)).length },
-    { icon: HandHeart, label: 'Active support tasks', n: t.filter((x) => ['Available', 'Assigned', 'In progress'].includes(x.status)).length },
+    { icon: CalendarDays, label: t('appointments'), n: a.filter((x) => ['Requested', 'Confirmed', 'Rescheduled'].includes(x.status)).length },
+    { icon: ClipboardList, label: t('getHelp'), n: r.filter((x) => !['Completed', 'Cancelled'].includes(x.status)).length },
+    { icon: HandHeart, label: t('tasks'), n: supportTasks.filter((x) => ['Available', 'Assigned', 'In progress'].includes(x.status)).length },
   ]
   const quick = [
-    { to: '/explore', icon: Search, label: 'Find a doctor' },
-    { to: '/blood-requests', icon: Droplet, label: 'Request blood' },
-    { to: '/assistance?tab=medicine', icon: Pill, label: 'Request medicine' },
-    { to: '/assistance?tab=support', icon: HandHeart, label: 'Ask for support' },
+    { to: '/explore', icon: Search, label: t('findDoctor') },
+    { to: '/blood-requests', icon: Droplet, label: t('requestBlood') },
+    { to: '/assistance?tab=medicine', icon: Pill, label: t('requestMedicine') },
+    { to: '/assistance?tab=support', icon: HandHeart, label: t('askSupport') },
   ]
   return (
     <div className="space-y-8">
@@ -51,10 +53,10 @@ export default function PatientDashboard() {
         </Card>
         <Card>
           <div className="mb-3 flex items-center justify-between"><h2 className="font-bold text-navy">Requests and support</h2><Link to="/assistance" className="text-sm font-semibold text-med">Track all</Link></div>
-          {r.length + t.length === 0 ? <p className="text-sm text-slate-500">No requests yet.</p> : (
+          {r.length + supportTasks.length === 0 ? <p className="text-sm text-slate-500">No requests yet.</p> : (
             <ul className="divide-y divide-slate-100">
               {r.slice(0, 3).map((x) => <li key={x.id} className="flex items-center justify-between gap-2 py-2.5 text-sm"><span className="flex items-center gap-2 capitalize"><HeartPulse size={16} className="text-med" />{x.type} request</span><StatusChip status={x.status} /></li>)}
-              {t.slice(0, 3).map((x) => <li key={x.id} className="flex items-center justify-between gap-2 py-2.5 text-sm"><span className="flex items-center gap-2"><HandHeart size={16} className="text-med" />{x.category}</span><StatusChip status={x.status} /></li>)}
+              {supportTasks.slice(0, 3).map((x) => <li key={x.id} className="flex items-center justify-between gap-2 py-2.5 text-sm"><span className="flex items-center gap-2"><HandHeart size={16} className="text-med" />{x.category}</span><StatusChip status={x.status} /></li>)}
             </ul>
           )}
         </Card>

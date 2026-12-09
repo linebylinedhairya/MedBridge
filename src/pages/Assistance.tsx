@@ -97,6 +97,7 @@ function BloodTab() {
   const { busy, run } = useSubmit()
   const [dg, setDg] = useState('')
   const [da, setDa] = useState('')
+  const [donorAvailabilityFilter, setDonorAvailabilityFilter] = useState('all')
   const [donorGroup, setDonorGroup] = useState('')
   const [donorArea, setDonorArea] = useState(me?.area ?? AREAS[0])
   const [donorConsent, setDonorConsent] = useState(false)
@@ -123,7 +124,7 @@ function BloodTab() {
       setF((p) => ({ ...p, group: '', hospital: '', details: '' })); setConsent(false)
     })
   }
-  const shown = donors.filter((d) => d.verificationStatus === 'Approved' && d.consent && (!dg || d.group === dg) && (!da || d.area === da))
+  const shown = donors.filter((d) => d.verificationStatus === 'Approved' && d.consent && (!dg || d.group === dg) && (!da || d.area === da) && (donorAvailabilityFilter === 'all' || (donorAvailabilityFilter === 'available' ? d.available : !d.available)))
   const mine = assists.filter((r) => r.patientId === me?.id && r.type === 'blood')
   const alreadyDonor = donors.some((donor) => donor.ownerUid === me?.id)
   return (
@@ -164,9 +165,10 @@ function BloodTab() {
             <Button size="sm" className="mt-3 bg-red-600 hover:bg-red-700" loading={donorBusy} disabled={!donorGroup || !bloodBankName.trim() || !bloodBankRegistration.trim() || !bloodBankPhone.trim() || !proofFile || !donorConsent} onClick={async () => { setDonorBusy(true); try { await registerDonor({ group: donorGroup, area: donorArea, bloodBankName, bloodBankRegistration, bloodBankPhone, proofFile: proofFile! }); toast('success', 'Donor application submitted for admin review.') } catch (error) { toast('error', error instanceof Error ? error.message : 'Could not register.') } finally { setDonorBusy(false) } }}>Submit for donor verification</Button>
           </div>}
           {alreadyDonor && (() => { const current = donors.find((d) => d.ownerUid === me?.id); return <div className={`mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-sm ${current?.verificationStatus === 'Approved' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}><span>{current?.verificationStatus === 'Approved' ? 'Your donor profile is approved.' : `Donor application: ${current?.verificationStatus ?? 'Pending review'}. Your listing is hidden until approval.`}{current?.reviewNote && <span className="block text-xs">Reviewer note: {current.reviewNote}</span>}</span>{current?.verificationStatus === 'Approved' && <Button size="sm" variant="secondary" onClick={async () => { try { await setDonorAvailability(!current.available); toast('success', current.available ? 'You are marked unavailable.' : 'You are listed as available.') } catch { toast('error', 'Could not update donor availability.') } }}>{current.available ? 'Pause listing' : 'Set available'}</Button>}</div>})()}
-          <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <select aria-label="Filter by blood group" className={inputCls} value={dg} onChange={(e) => setDg(e.target.value)}><option value="">All groups</option>{BLOOD_GROUPS.map((g) => <option key={g}>{g}</option>)}</select>
             <select aria-label="Filter by location" className={inputCls} value={da} onChange={(e) => setDa(e.target.value)}><option value="">All areas</option>{AREAS.map((g) => <option key={g}>{g}</option>)}</select>
+            <select aria-label="Filter donors by availability" className={inputCls} value={donorAvailabilityFilter} onChange={(e) => setDonorAvailabilityFilter(e.target.value)}><option value="all">Any availability</option><option value="available">Available only</option><option value="unavailable">Unavailable</option></select>
           </div>
           {shown.length === 0 ? <Empty icon={Droplet} title="No matching donors" text="Try another group or area." /> : (
             <ul className="divide-y divide-slate-100">

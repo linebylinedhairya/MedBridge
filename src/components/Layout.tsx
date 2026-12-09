@@ -9,6 +9,7 @@ import type { Role } from '../lib/types'
 import { DemoBanner, Toasts } from './ui'
 import InstallPrompt from './InstallPrompt'
 import GuidedTour from './GuidedTour'
+import { useI18n } from '../lib/i18n'
 
 interface NavItem { to: string; label: string; icon: LucideIcon }
 
@@ -47,6 +48,7 @@ function useOutside(ref: React.RefObject<HTMLElement | null>, close: () => void)
 
 function NotificationMenu() {
   const { notices, me, markNoticesRead } = useStore()
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useOutside(ref, () => setOpen(false))
@@ -60,8 +62,8 @@ function NotificationMenu() {
       </button>
       {open && (
         <div className="fade-up absolute right-0 z-40 mt-2 w-80 max-w-[90vw] rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
-          <p className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Notifications</p>
-          {mine.length === 0 ? <p className="px-2 py-4 text-sm text-slate-500">You're all caught up.</p> : (
+          <p className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t('notifications')}</p>
+          {mine.length === 0 ? <p className="px-2 py-4 text-sm text-slate-500">{t('caughtUp')}</p> : (
             <ul className="max-h-72 overflow-auto">
               {mine.slice(0, 8).map((n) => (
                 <li key={n.id} className="rounded-lg px-2 py-2 text-sm hover:bg-slate-50">
@@ -78,6 +80,7 @@ function NotificationMenu() {
 
 function ProfileMenu() {
   const { me, mode, logout, resetDemo, switchMode, firebaseAvailable } = useStore()
+  const { t, largeText, setLargeText } = useI18n()
   const [open, setOpen] = useState(false)
   const nav = useNavigate()
   const ref = useRef<HTMLDivElement>(null)
@@ -85,7 +88,7 @@ function ProfileMenu() {
   if (!me) return null
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Profile menu" className="flex items-center gap-2 rounded-lg p-1.5 pr-2 text-navy hover:bg-ice">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t('profile')} className="flex items-center gap-2 rounded-lg p-1.5 pr-2 text-navy hover:bg-ice">
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-med text-white"><UserRound size={18} /></span>
         <span className="hidden max-w-32 truncate text-sm font-semibold md:block">{me.name}</span>
       </button>
@@ -95,6 +98,7 @@ function ProfileMenu() {
             <p className="truncate text-sm font-semibold text-navy">{me.name}</p>
             <p className="text-xs capitalize text-slate-500">{me.role} account</p>
           </div>
+          <label className="mt-2 flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm text-slate-700"><span>{t('largeText')}</span><input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} aria-label={t('largeText')} /></label>
           {mode === 'demo' && <button onClick={() => { resetDemo(); setOpen(false) }} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">Reset demo data</button>}
           {firebaseAvailable && <button onClick={() => switchMode(mode === 'demo' ? 'firebase' : 'demo')} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">{mode === 'demo' ? 'Use Firebase account' : 'Switch to Judge Demo'}</button>}
           <button onClick={() => { logout(); setOpen(false); nav('/') }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-red-700 hover:bg-red-50"><LogOut size={18} />Sign out</button>
@@ -106,6 +110,7 @@ function ProfileMenu() {
 
 export function Shell() {
   const { me } = useStore()
+  const { t, language, setLanguage } = useI18n()
   const [menu, setMenu] = useState(false)
   const loc = useLocation()
   useEffect(() => setMenu(false), [loc.pathname])
@@ -122,13 +127,17 @@ export function Shell() {
             <span className="text-lg font-bold">CareBridge</span>
           </Link>
           <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Main">
-            {items.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={18} />{i.label}</NavLink>)}
+            {items.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={18} />{({ Dashboard: t('dashboard'), Explore: t('explore'), Volunteers: t('volunteers'), Appointments: t('appointments'), Transport: t('transport'), 'Get help': t('getHelp'), Tasks: t('tasks'), Verification: t('verification') } as Record<string, string>)[i.label] ?? i.label}</NavLink>)}
           </nav>
           <div className="ml-auto flex items-center gap-1">
+            <label className="sr-only" htmlFor="carebridge-language">{t('language')}</label>
+            <select id="carebridge-language" value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'hi' | 'mr')} className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-navy" aria-label={t('language')}>
+              <option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option>
+            </select>
             {me ? (<><NotificationMenu /><ProfileMenu /></>) : (
               <>
-                <Link to="/login" className="rounded-lg px-3 py-2 text-sm font-semibold text-navy hover:bg-ice">Sign in</Link>
-                <Link to="/register" className="hidden rounded-lg bg-med px-3 py-2 text-sm font-semibold text-white hover:bg-med-dark sm:block">Create account</Link>
+                <Link to="/login" className="rounded-lg px-3 py-2 text-sm font-semibold text-navy hover:bg-ice">{t('signIn')}</Link>
+                <Link to="/register" className="hidden rounded-lg bg-med px-3 py-2 text-sm font-semibold text-white hover:bg-med-dark sm:block">{t('createAccount')}</Link>
               </>
             )}
             <button className="rounded-lg p-2 text-navy hover:bg-ice md:hidden" onClick={() => setMenu(!menu)} aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu}>
@@ -142,7 +151,8 @@ export function Shell() {
           </nav>
         )}
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 fade-up" key={loc.pathname}><Outlet /></main>
+      <a href="#main-content" className="sr-only z-50 rounded bg-white p-3 text-navy focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to main content</a>
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 fade-up" key={loc.pathname}><Outlet /></main>
       <footer className="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">
         CareBridge hackathon demo · Pune, Maharashtra · Sample data only · Not a medical service. Does not diagnose or prescribe.
       </footer>
@@ -166,6 +176,7 @@ const adminNav: NavItem[] = [
 
 export function AdminShell() {
   const { logout } = useStore()
+  const { language, setLanguage, largeText, setLargeText } = useI18n()
   const nav = useNavigate()
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-white text-navy' : 'text-blue-100 hover:bg-white/10'}`
@@ -178,6 +189,8 @@ export function AdminShell() {
             <ShieldCheck size={24} /><span className="font-bold">CareBridge Admin</span>
             <button onClick={() => { logout(); nav('/admin/login') }} aria-label="Sign out" className="ml-auto rounded-lg p-2 text-blue-100 hover:bg-white/10 md:hidden"><LogOut size={20} /></button>
           </div>
+          <label className="mb-3 block px-2 text-xs text-blue-100">Language<select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'hi' | 'mr')} className="mt-1 w-full rounded-lg border border-white/20 bg-white p-2 text-sm text-navy"><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></label>
+          <label className="mb-3 flex items-center justify-between gap-2 px-2 text-xs text-blue-100"><span>Larger text</span><input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} aria-label="Larger text" /></label>
           <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Admin">
             {adminNav.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={18} />{i.label}</NavLink>)}
           </nav>

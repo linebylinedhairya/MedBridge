@@ -161,7 +161,22 @@ service cloud.firestore {
       allow read: if signedIn() && resource.data.userId == request.auth.uid;
       allow update: if signedIn() && resource.data.userId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
-      allow create, delete: if admin();
+      allow create: if signedIn() && request.resource.data.read == false
+        && request.resource.data.userId is string
+        && request.resource.data.relatedId is string
+        && request.resource.data.relatedType in ['appointment', 'task', 'donor', 'application', 'request']
+        && (admin()
+          || (request.resource.data.userId == request.auth.uid
+            && request.resource.data.relatedType == 'appointment'
+            && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.relatedId)).data.patientId == request.auth.uid)
+          || (request.resource.data.relatedType == 'appointment'
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.providerId == getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.relatedId)).data.providerId
+            && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.relatedId)).data.patientId == request.resource.data.userId)
+          || (request.resource.data.relatedType == 'task'
+            && getAfter(/databases/$(database)/documents/tasks/$(request.resource.data.relatedId)).data.patientId == request.resource.data.userId
+            && (request.resource.data.userId == request.auth.uid
+              || getAfter(/databases/$(database)/documents/tasks/$(request.resource.data.relatedId)).data.volunteerId == request.auth.uid)));
+      allow delete: if admin();
     }
     match /auditLogs/{id} {
       allow read, write: if admin();

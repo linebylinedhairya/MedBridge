@@ -4,21 +4,25 @@ import { Card, Empty, PageHeader, inputCls } from '../components/ui'
 import { useStore } from '../lib/store'
 import { AREAS } from '../lib/data'
 import { nearestCareBridgeArea } from '../lib/location'
+import { useI18n } from '../lib/i18n'
 
 export default function Volunteers() {
+  const { t } = useI18n()
   const { volunteers, ratings } = useStore()
   const [area, setArea] = useState('')
   const [locating, setLocating] = useState(false)
   const [message, setMessage] = useState('')
-  const list = volunteers.filter((v) => v.available && (!area || v.area.toLowerCase().includes(area.toLowerCase()))).sort((a, b) => Number(b.area.toLowerCase() === area.toLowerCase()) - Number(a.area.toLowerCase() === area.toLowerCase()) || b.rating - a.rating)
+  const [ratingFloor, setRatingFloor] = useState('0')
+  const [ratingOrder, setRatingOrder] = useState('highest')
+  const list = volunteers.filter((v) => v.available && (!area || v.area.toLowerCase().includes(area.toLowerCase())) && v.rating >= Number(ratingFloor)).sort((a, b) => Number(b.area.toLowerCase() === area.toLowerCase()) - Number(a.area.toLowerCase() === area.toLowerCase()) || (ratingOrder === 'highest' ? b.rating - a.rating : a.rating - b.rating))
   const locate = () => {
     if (!navigator.geolocation) return setMessage('Location is unavailable. Enter a locality instead.')
     setLocating(true); setMessage('')
     navigator.geolocation.getCurrentPosition(({ coords }) => { setArea(nearestCareBridgeArea(coords.latitude, coords.longitude)); setMessage('Showing volunteers near the closest supported locality.'); setLocating(false) }, () => { setMessage('Location permission was not available. Enter a locality instead.'); setLocating(false) }, { timeout: 10000, maximumAge: 60000 })
   }
   return <div>
-    <PageHeader title="Community volunteers" subtitle="Find available volunteers by Pune locality. They coordinate practical, non-clinical support only." />
-    <div className="mb-5 flex gap-2"><input className={inputCls} list="volunteer-localities" placeholder="Type locality, e.g. Baner" value={area} onChange={(e) => setArea(e.target.value)} aria-label="Volunteer locality" /><datalist id="volunteer-localities">{AREAS.map((a) => <option key={a} value={a} />)}</datalist><button onClick={locate} disabled={locating} className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-navy hover:border-med" aria-label="Use my location"><LocateFixed size={18} />Near me</button></div>
+    <PageHeader title={t('communityVolunteers')} subtitle="Find available volunteers by Pune locality. They coordinate practical, non-clinical support only." />
+    <div className="mb-5 grid gap-2 sm:grid-cols-[minmax(12rem,1fr)_auto_auto]"><input className={inputCls} list="volunteer-localities" placeholder="Type locality, e.g. Baner" value={area} onChange={(e) => setArea(e.target.value)} aria-label="Volunteer locality" /><datalist id="volunteer-localities">{AREAS.map((a) => <option key={a} value={a} />)}</datalist><select className={inputCls} value={ratingFloor} onChange={(e) => setRatingFloor(e.target.value)} aria-label="Minimum volunteer rating"><option value="0">Any rating</option><option value="3">3 stars and up</option><option value="4">4 stars and up</option></select><div className="flex gap-2"><select className={inputCls} value={ratingOrder} onChange={(e) => setRatingOrder(e.target.value)} aria-label="Sort volunteers by rating"><option value="highest">Highest rated</option><option value="lowest">Lowest rated</option></select><button onClick={locate} disabled={locating} className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-navy hover:border-med" aria-label="Use my location"><LocateFixed size={18} />Near me</button></div></div>
     {message && <p role="status" className="mb-3 text-sm text-slate-500">{message}</p>}
     {list.length === 0 ? <Empty icon={HandHeart} title="No available volunteers in this locality" text="Try another area or clear the locality filter." /> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{list.map((v) => {
       const reviews = ratings.filter((r) => r.targetType === 'volunteer' && r.targetId === v.id)
