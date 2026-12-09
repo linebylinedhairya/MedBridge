@@ -6,10 +6,13 @@ export interface User {
   id: string
   name: string
   email: string
-  password: string // DEMO ONLY. Real auth uses Firebase Authentication.
+  password?: string // Demo mode only. Firebase Auth passwords are never stored here.
   role: Role
   area?: string
   providerId?: string // linked doctor listing once approved
+  about?: string
+  rating?: number
+  reviewCount?: number
 }
 
 export interface Provider {
@@ -20,12 +23,14 @@ export interface Provider {
   area: string
   modes: Mode[]
   rating: number
+  reviewCount?: number
   experience?: number
   verified: boolean
   suspended?: boolean
   emergency?: boolean
   about: string
   slots: string[]
+  availableDays?: number[] // JavaScript weekdays, 0 = Sunday
 }
 
 export type ApptStatus = 'Requested' | 'Confirmed' | 'Rescheduled' | 'Cancelled' | 'Completed' | 'No-show'
@@ -43,6 +48,29 @@ export interface Appointment {
   createdAt: string
 }
 
+export interface VolunteerProfile {
+  id: string
+  name: string
+  area: string
+  about: string
+  rating: number
+  reviewCount: number
+  available: boolean
+}
+
+export interface Rating {
+  id: string
+  targetType: 'doctor' | 'volunteer'
+  targetId: string
+  appointmentId?: string
+  taskId?: string
+  patientId: string
+  reviewerName: string
+  rating: number
+  comment: string
+  createdAt: string
+}
+
 export interface Donor {
   id: string
   alias: string
@@ -50,6 +78,7 @@ export interface Donor {
   area: string
   available: boolean
   consent: boolean
+  ownerUid?: string
 }
 
 export type AssistStatus = 'Received' | 'Matching' | 'Assistance arranged' | 'Completed' | 'Cancelled'
@@ -92,6 +121,21 @@ export interface Task {
   updatedAt: string
 }
 
+export interface TransportRequest {
+  id: string
+  patientId: string
+  patientName: string
+  kind: 'ambulance' | 'hospital vehicle'
+  hospitalId: string
+  hospitalName: string
+  pickupArea: string
+  destination: string
+  requestedAt: string
+  details: string
+  status: 'Requested' | 'Confirmed' | 'Vehicle dispatched' | 'Completed' | 'Cancelled'
+  createdAt: string
+}
+
 export type VerifStatus = 'Submitted' | 'Pending review' | 'Under review' | 'Approved' | 'Rejected' | 'Suspended' | 'Correction requested'
 export interface DoctorApplication {
   id: string
@@ -104,6 +148,8 @@ export interface DoctorApplication {
   status: VerifStatus
   adminNote?: string
   createdAt: string
+  licensePath?: string
+  licenseFileName?: string
 }
 
 export interface AuditLog {

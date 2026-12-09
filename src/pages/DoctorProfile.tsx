@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, BadgeCheck, CalendarDays, MapPin, Phone, Star, Video, MapPinned, Siren } from 'lucide-react'
 import { useStore } from '../lib/store'
@@ -12,16 +12,20 @@ const dates = () => Array.from({ length: 5 }, (_, i) => {
 
 export default function DoctorProfile() {
   const { id } = useParams()
-  const { providers, appointments, me, bookAppointment, toast } = useStore()
+  const { providers, appointments, me, bookAppointment, toast, ratings } = useStore()
   const nav = useNavigate()
   const p = providers.find((x) => x.id === id)
-  const days = useMemo(dates, [])
+  const reviews = ratings.filter((r) => r.targetType === 'doctor' && r.targetId === id)
+  const currentRating = reviews.length ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : p?.rating ?? 0
+  const allDays = useMemo(dates, [])
+  const days = p ? allDays.filter((day) => !p.availableDays || p.availableDays.includes(new Date(`${day.iso}T12:00:00`).getDay())) : allDays
   const [mode, setMode] = useState<Mode | ''>('')
-  const [date, setDate] = useState(days[0].iso)
+  const [date, setDate] = useState(days[0]?.iso ?? '')
   const [slot, setSlot] = useState('')
   const [reason, setReason] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  useEffect(() => { if (days[0] && !days.some((day) => day.iso === date)) setDate(days[0].iso) }, [p?.id, p?.availableDays?.join(','), date])
 
   if (!p || p.suspended) return <Empty icon={Siren} title="Provider not found" action={<Link to="/explore"><Button variant="secondary">Back to directory</Button></Link>} />
 
@@ -30,19 +34,19 @@ export default function DoctorProfile() {
   const canBook = me?.role === 'patient'
   const effectiveMode = mode || (p.modes.length === 1 ? p.modes[0] : '')
 
-  const submit = () => {
+  const submit = async () => {
     setErr('')
     if (!effectiveMode) return setErr('Choose online or in-person consultation.')
     if (!slot) return setErr('Choose a time slot.')
     if (reason.trim().length < 3) return setErr('Add a short reason for the visit (non-urgent).')
     setBusy(true)
-    setTimeout(() => {
-      const e = bookAppointment({ providerId: p.id, mode: effectiveMode, date, slot, reason: reason.trim() })
-      setBusy(false)
+    try {
+      const e = await bookAppointment({ providerId: p.id, mode: effectiveMode, date, slot, reason: reason.trim() })
       if (e) return setErr(e)
       toast('success', 'Appointment requested. You can track it under Appointments.')
       nav('/appointments')
-    }, 500)
+    } catch (error) { setErr(error instanceof Error ? error.message : 'Could not request appointment.') }
+    finally { setBusy(false) }
   }
 
   return (
@@ -54,13 +58,15 @@ export default function DoctorProfile() {
             <h1 className="text-2xl font-bold text-navy">{p.name}</h1>
             {p.specialty && <p className="text-med">{p.specialty}</p>}
             <div className="mt-3 flex flex-wrap gap-1.5">
-              <Chip tone="green" icon={BadgeCheck}>Verified by admin (demo)</Chip>
-              {p.rating > 0 && <Chip tone="amber" icon={Star}>{p.rating} sample rating</Chip>}
+              <Chip tone="green" icon={BadgeCheck}>Verified by admin</Chip>
+              {currentRating > 0 && <Chip tone="amber" icon={Star}>{currentRating.toFixed(1)} rating{reviews.length ? ` · ${reviews.length}` : ' · sample'}</Chip>}
               {p.modes.map((m) => <Chip key={m} tone="blue" icon={m === 'online' ? Video : MapPinned}>{m === 'online' ? 'Online' : 'In person'}</Chip>)}
             </div>
             <p className="mt-4 flex items-center gap-1 text-sm text-slate-600"><MapPin size={16} />{p.area}, Pune</p>
-            {p.experience ? <p className="mt-1 text-sm text-slate-600">{p.experience} years experience (sample)</p> : null}
+            {p.experience ? <p className="mt-1 text-sm text-slate-600">{p.experience} years experience</p> : null}
+            {p.kind === 'doctor' && <div className="mt-4 rounded-xl bg-ice p-3"><p className="font-semibold text-navy">Clinic hours</p><p className="mt-1 text-sm text-slate-700">{(p.availableDays ?? [0, 1, 2, 3, 4, 5, 6]).map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ')}</p><p className="mt-1 text-sm text-slate-700">Available times: {p.slots.join(' · ')}</p></div>}
             <p className="mt-4 text-sm text-slate-700">{p.about}</p>
+            {reviews.length > 0 && <div className="mt-4 border-t border-slate-100 pt-3"><p className="font-semibold text-navy">Patient reviews</p>{reviews.slice(0, 3).map((r) => <p key={r.id} className="mt-2 text-sm text-slate-600"><Star size={14} className="mr-1 inline fill-amber-400 text-amber-500" />{r.rating}/5 · {r.reviewerName}{r.comment ? ` — ${r.comment}` : ''}</p>)}</div>}
           </Card>
           <Card>
             <h2 className="font-bold text-navy">Contact</h2>

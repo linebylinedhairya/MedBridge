@@ -59,9 +59,10 @@ export function statusTone(s: string): keyof typeof chipColors {
 export const StatusChip = ({ status }: { status: string }) => <Chip tone={statusTone(status)}>{status}</Chip>
 
 export function DemoBanner() {
+  const { mode } = useStore()
   return (
     <div className="bg-amber-50 border-b border-amber-200 text-amber-900 text-xs sm:text-sm px-4 py-2 text-center" role="note">
-      <strong>Demo mode:</strong> all providers, donors, slots and tasks are fictional sample data, not verified live information.
+      {mode === 'demo' ? <><strong>Judge demo:</strong> providers, donors, slots and tasks are fictional sample data saved in this browser.</> : <><strong>Firebase account:</strong> records are shared through Firebase; donor examples and available appointment slots may be sample data.</>}
     </div>
   )
 }

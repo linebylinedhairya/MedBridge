@@ -20,22 +20,21 @@ function useLogin(portal: 'general' | 'admin') {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const { users } = useStore()
-  const submit = (e: FormEvent) => {
+  const { mode } = useStore()
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
     setError('')
     setBusy(true)
-    setTimeout(() => {
-      const err = login(email, password, portal)
-      setBusy(false)
-      if (err) return setError(err)
-      const u = users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase())
+    try {
+      const result = await login(email, password, portal)
+      if (result.error || !result.user) return setError(result.error ?? 'Could not sign in.')
       const from = (loc.state as { from?: string } | null)?.from
-      nav(from && portal === 'general' ? from : u ? home(u.role) : '/')
-    }, 400)
+      nav(from && portal === 'general' ? from : home(result.user.role))
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not sign in.') }
+    finally { setBusy(false) }
   }
-  return { email, setEmail, password, setPassword, error, busy, submit }
+  return { email, setEmail, password, setPassword, error, busy, submit, mode }
 }
 
 export function Login() {
@@ -53,7 +52,7 @@ export function Login() {
         </form>
         <p className="mt-4 text-sm text-slate-600">New here? <Link className="font-semibold text-med underline" to="/register">Create an account</Link></p>
       </Card>
-      <Card className="mt-4 bg-ice">
+      {f.mode === 'demo' && <Card className="mt-4 bg-ice">
         <h2 className="font-bold text-navy">Demo accounts</h2>
         <p className="mb-2 text-xs text-slate-600">Local demo only. Click one to fill the form.</p>
         <ul className="space-y-1">
@@ -66,7 +65,7 @@ export function Login() {
           ))}
         </ul>
         <p className="mt-2 text-xs text-slate-600">Password for all: demo1234. Admin has a <Link to="/admin/login" className="font-semibold text-med underline">separate login</Link>.</p>
-      </Card>
+      </Card>}
     </div>
   )
 }
@@ -86,7 +85,7 @@ export function AdminLogin() {
           {f.error && <p role="alert" className="text-sm font-medium text-red-700">{f.error}</p>}
           <Button type="submit" className="w-full" loading={f.busy}>Sign in as admin</Button>
         </form>
-        <p className="mt-4 rounded-lg bg-ice p-3 text-xs text-slate-700">Demo admin: admin@carebridge.demo / admin1234. In production, admin access is enforced by server-side custom claims, not by hiding this URL.</p>
+        {f.mode === 'demo' ? <p className="mt-4 rounded-lg bg-ice p-3 text-xs text-slate-700">Demo admin: admin@carebridge.demo / admin1234.</p> : <p className="mt-4 rounded-lg bg-ice p-3 text-xs text-slate-700">Admins are provisioned by the project owner. Registration never grants admin access.</p>}
       </Card>
     </div>
   )
@@ -96,12 +95,13 @@ export function Register() {
   const { register, toast } = useStore()
   const nav = useNavigate()
   const [role, setRole] = useState<'patient' | 'doctor' | 'volunteer'>('patient')
-  const [v, setV] = useState({ name: '', email: '', password: '', area: AREAS[0], specialty: SPECIALTIES[0], regNo: '', experience: '' })
+  const [licenseFile, setLicenseFile] = useState<File | null>(null)
+  const [v, setV] = useState({ name: '', email: '', password: '', area: AREAS[0], specialty: SPECIALTIES[0], regNo: '', experience: '', about: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const set = (k: string, val: string) => setV((p) => ({ ...p, [k]: val }))
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
     const er: Record<string, string> = {}
@@ -111,17 +111,20 @@ export function Register() {
     if (role === 'doctor') {
       if (v.regNo.trim().length < 4) er.regNo = 'Enter your medical registration number.'
       if (v.experience === '' || Number(v.experience) < 0 || Number(v.experience) > 60) er.experience = 'Enter years of experience (0-60).'
+      if (!licenseFile) er.licenseFile = 'Upload a photo or PDF of your medical registration/license.'
+      else if (!['application/pdf', 'image/jpeg', 'image/png'].includes(licenseFile.type)) er.licenseFile = 'Choose a PDF, JPG or PNG file.'
+      else if (licenseFile.size > 10 * 1024 * 1024) er.licenseFile = 'Choose a file smaller than 10 MB.'
     }
     setErrors(er)
     if (Object.keys(er).length) return
     setBusy(true)
-    setTimeout(() => {
-      const err = register({ name: v.name, email: v.email, password: v.password, role, area: v.area, specialty: v.specialty, regNo: v.regNo, experience: Number(v.experience) || 0 })
-      setBusy(false)
-      if (err) return setErrors({ email: err })
+    try {
+      const result = await register({ name: v.name, email: v.email, password: v.password, role, area: v.area, specialty: v.specialty, regNo: v.regNo, experience: Number(v.experience) || 0, licenseFile: licenseFile ?? undefined, about: v.about })
+      if (result.error || !result.user) return setErrors({ email: result.error ?? 'Could not create account.' })
       toast('success', role === 'doctor' ? 'Application submitted. An admin will review it.' : 'Account created. Welcome to CareBridge.')
       nav(home(role))
-    }, 500)
+    } catch (err) { setErrors({ email: err instanceof Error ? err.message : 'Could not create account.' }) }
+    finally { setBusy(false) }
   }
 
   const roles = [['patient', 'Patient'], ['doctor', 'Doctor'], ['volunteer', 'Volunteer']] as const
@@ -141,12 +144,14 @@ export function Register() {
           <Field label="Email" required error={errors.email}><input className={inputCls} type="email" value={v.email} onChange={(e) => set('email', e.target.value)} autoComplete="email" /></Field>
           <Field label="Password" required hint="At least 8 characters." error={errors.password}><input className={inputCls} type="password" value={v.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" /></Field>
           <Field label="Area (Pune)" required><select className={inputCls} value={v.area} onChange={(e) => set('area', e.target.value)}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></Field>
+          {role === 'volunteer' && <Field label="Short volunteer profile" required hint="Describe the non-clinical community help you can provide (no private information)."><textarea className={inputCls} rows={3} maxLength={240} value={v.about} onChange={(e) => set('about', e.target.value)} /></Field>}
           {role === 'doctor' && (
             <>
               <Field label="Specialty" required><select className={inputCls} value={v.specialty} onChange={(e) => set('specialty', e.target.value)}>{SPECIALTIES.map((a) => <option key={a}>{a}</option>)}</select></Field>
-              <Field label="Medical registration number" required hint="Used for manual verification. Credential documents are uploaded securely in the full version." error={errors.regNo}><input className={inputCls} value={v.regNo} onChange={(e) => set('regNo', e.target.value)} /></Field>
+              <Field label="Medical registration number" required hint="Reviewed by an admin before you can appear in the doctor directory." error={errors.regNo}><input className={inputCls} value={v.regNo} onChange={(e) => set('regNo', e.target.value)} /></Field>
+              <Field label="Medical license document" required hint="PDF, JPG or PNG · up to 10 MB · visible only to admin reviewers" error={errors.licenseFile}><input className={inputCls} type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" onChange={(e) => setLicenseFile(e.target.files?.[0] ?? null)} /></Field>
               <Field label="Years of experience" required error={errors.experience}><input className={inputCls} type="number" min={0} max={60} value={v.experience} onChange={(e) => set('experience', e.target.value)} /></Field>
-              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Doctor registration creates an application. You will not appear as verified or receive bookings until an admin approves it.</p>
+              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Your application and license are private to admin reviewers. You will not appear in the directory or receive bookings until approved.</p>
             </>
           )}
           <Button type="submit" className="w-full" loading={busy}>{role === 'doctor' ? 'Submit application' : 'Create account'}</Button>

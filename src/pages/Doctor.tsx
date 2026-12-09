@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, CalendarDays, Hourglass, MapPinned, Video } from 'lucide-react'
+import { BadgeCheck, CalendarDays, Hourglass, MapPinned, Video, Star } from 'lucide-react'
 import { useStore } from '../lib/store'
 import type { Appointment } from '../lib/types'
 import { Button, Card, Empty, Field, inputCls, Modal, PageHeader, StatusChip, Timeline } from '../components/ui'
@@ -14,11 +14,18 @@ function useVerification() {
 
 export function DoctorDashboard() {
   const { me, appointments, providers, setAppointmentStatus, toast } = useStore()
+  const { ratings, setDoctorAvailability } = useStore()
   const { status, approved } = useVerification()
   const [resched, setResched] = useState<Appointment | null>(null)
   const [date, setDate] = useState('')
   const [slot, setSlot] = useState('')
+  const [hours, setHours] = useState('')
+  const [availableDays, setAvailableDays] = useState<number[]>([1, 2, 3, 4, 5])
+  const [savingHours, setSavingHours] = useState(false)
   const provider = providers.find((p) => p.id === me?.providerId)
+  const feedback = ratings.filter((r) => r.targetType === 'doctor' && r.targetId === provider?.id)
+
+  useEffect(() => { if (provider) { setHours(provider.slots.join(', ')); setAvailableDays(provider.availableDays ?? [0, 1, 2, 3, 4, 5, 6]) } }, [provider?.id, provider?.slots.join(','), provider?.availableDays?.join(',')])
 
   if (!approved || provider?.suspended) {
     return (
@@ -31,10 +38,28 @@ export function DoctorDashboard() {
     )
   }
   const mine = appointments.filter((a) => a.providerId === me?.providerId)
-  const act = (a: Appointment, s: Appointment['status']) => { setAppointmentStatus(a.id, s); toast('success', `Appointment marked ${s}.`) }
+  const act = async (a: Appointment, s: Appointment['status']) => { try { await setAppointmentStatus(a.id, s); toast('success', `Appointment marked ${s}.`) } catch { toast('error', 'Could not update this appointment.') } }
+  const saveHours = async () => {
+    const slots = [...new Set(hours.split(',').map((x) => x.trim()).filter(Boolean))]
+    if (!slots.length || slots.some((x) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(x)) || !availableDays.length) return toast('error', 'Enter times as HH:MM and select at least one day.')
+    setSavingHours(true)
+    try { await setDoctorAvailability(slots, availableDays); toast('success', 'Your public hours and slots are updated.') }
+    catch { toast('error', 'Could not save availability.') }
+    finally { setSavingHours(false) }
+  }
   return (
     <div>
       <PageHeader title="Appointment requests" subtitle="Updates here are shown to the patient immediately." action={<span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800"><BadgeCheck size={18} />Verified</span>} />
+      <Card className="mb-6">
+        <h2 className="font-bold text-navy">Public clinic hours</h2><p className="mt-1 text-sm text-slate-600">Patients can see these weekdays and book one of your time slots.</p>
+        <div className="mt-3 flex flex-wrap gap-2">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label, day) => <button key={label} type="button" aria-pressed={availableDays.includes(day)} onClick={() => setAvailableDays((v) => v.includes(day) ? v.filter((d) => d !== day) : [...v, day].sort())} className={`rounded-full border px-3 py-2 text-sm font-semibold ${availableDays.includes(day) ? 'border-med bg-ice text-navy' : 'border-slate-300 text-slate-500'}`}>{label}</button>)}</div>
+        <Field label="Appointment times" required hint="Comma-separated, 24-hour time (example: 09:00, 10:30, 14:00)"><input className={`${inputCls} mt-1`} value={hours} onChange={(e) => setHours(e.target.value)} placeholder="09:00, 10:30, 14:00" /></Field>
+        <Button className="mt-3" loading={savingHours} onClick={() => void saveHours()}>Save public hours</Button>
+      </Card>
+      <Card className="mb-6">
+        <h2 className="font-bold text-navy">Patient feedback</h2>
+        {feedback.length === 0 ? <p className="mt-2 text-sm text-slate-600">Ratings from completed appointments will appear here.</p> : <div className="mt-3 space-y-3">{feedback.map((r) => <div key={r.id} className="border-t border-slate-100 pt-3"><p className="font-semibold text-navy">{r.reviewerName} · <Star size={14} className="inline text-amber-500" /> {r.rating}/5</p><p className="text-sm text-slate-600">{r.comment}</p></div>)}</div>}
+      </Card>
       {mine.length === 0 ? <Empty icon={CalendarDays} title="No appointment requests yet" text="Patients' requests will appear here." /> : (
         <div className="space-y-4">
           {mine.map((a) => {
@@ -72,7 +97,7 @@ export function DoctorDashboard() {
           <Field label="New time" required><select className={inputCls} value={slot} onChange={(e) => setSlot(e.target.value)}><option value="">Select</option>{provider?.slots.map((s) => <option key={s}>{s}</option>)}</select></Field>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={() => setResched(null)}>Close</Button>
-            <Button disabled={!date || !slot} onClick={() => { if (resched) setAppointmentStatus(resched.id, 'Rescheduled', { date, slot }); setResched(null); toast('success', 'Appointment rescheduled. The patient was notified.') }}>Save</Button>
+            <Button disabled={!date || !slot} onClick={async () => { if (!resched) return; try { await setAppointmentStatus(resched.id, 'Rescheduled', { date, slot }); setResched(null); toast('success', 'Appointment rescheduled. The patient was notified.') } catch { toast('error', 'Could not reschedule appointment.') } }}>Save</Button>
           </div>
         </div>
       </Modal>
@@ -97,7 +122,7 @@ export function DoctorVerification() {
         {status === 'Approved' && <p className="mt-4 text-sm text-emerald-800">You are verified. Patients can find you and send booking requests.</p>}
         {status === 'Rejected' && <p className="mt-4 text-sm text-red-800">Your application was rejected. Contact support in the full version to appeal.</p>}
         {status === 'Suspended' && <p className="mt-4 text-sm text-red-800">Your listing is suspended and hidden from patients.</p>}
-        {status === 'Correction requested' && <div className="mt-4"><Button onClick={() => { resubmitApplication('Corrections made'); toast('success', 'Application resubmitted for review.') }}>Resubmit application</Button></div>}
+        {status === 'Correction requested' && <div className="mt-4"><Button onClick={async () => { try { await resubmitApplication('Corrections made'); toast('success', 'Application resubmitted for review.') } catch { toast('error', 'Could not resubmit application.') } }}>Resubmit application</Button></div>}
         {['Pending review', 'Submitted', 'Under review'].includes(status) && <p className="mt-4 text-sm text-slate-600">Your application is waiting for manual review. Credential documents are stored privately and visible only to reviewers in the full version.</p>}
       </Card>
     </div>

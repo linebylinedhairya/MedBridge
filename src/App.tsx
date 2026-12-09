@@ -2,12 +2,15 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AdminShell, Protected, Shell } from './components/Layout'
 import Landing from './pages/Landing'
 import { AdminLogin, Login, Register } from './pages/Auth'
+import Demo from './pages/Demo'
 import PatientDashboard from './pages/PatientDashboard'
 import Explore from './pages/Explore'
 import DoctorProfile from './pages/DoctorProfile'
 import Appointments from './pages/Appointments'
 import Assistance from './pages/Assistance'
 import Volunteer from './pages/Volunteer'
+import Volunteers from './pages/Volunteers'
+import Transport from './pages/Transport'
 import { DoctorDashboard, DoctorVerification } from './pages/Doctor'
 import { AdminAudit, AdminDashboard, AdminProviders, AdminRequests, AdminUsers, AdminVerification } from './pages/Admin'
 
@@ -16,12 +19,15 @@ export default function App() {
     <Routes>
       <Route element={<Shell />}>
         <Route path="/" element={<Landing />} />
+        <Route path="/demo" element={<Demo />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/explore" element={<Explore />} />
+        <Route path="/volunteers" element={<Volunteers />} />
         <Route path="/doctors/:id" element={<DoctorProfile />} />
         <Route path="/patient/dashboard" element={<Protected roles={['patient']}><PatientDashboard /></Protected>} />
         <Route path="/appointments" element={<Protected roles={['patient']}><Appointments /></Protected>} />
+        <Route path="/transport" element={<Protected roles={['patient']}><Transport /></Protected>} />
         <Route path="/assistance" element={<Protected roles={['patient']}><Assistance /></Protected>} />
         <Route path="/blood-requests" element={<Protected roles={['patient']}><Assistance initialTab="blood" /></Protected>} />
         <Route path="/volunteer/dashboard" element={<Protected roles={['volunteer']}><Volunteer /></Protected>} />

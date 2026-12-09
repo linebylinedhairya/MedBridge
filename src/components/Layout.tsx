@@ -7,6 +7,7 @@ import {
 import { useStore } from '../lib/store'
 import type { Role } from '../lib/types'
 import { DemoBanner, Toasts } from './ui'
+import InstallPrompt from './InstallPrompt'
 
 interface NavItem { to: string; label: string; icon: LucideIcon }
 
@@ -15,7 +16,9 @@ const navFor = (role: Role | undefined): NavItem[] => {
   if (role === 'patient') return [
     { to: '/patient/dashboard', label: 'Dashboard', icon: House },
     ...pub,
+    { to: '/volunteers', label: 'Volunteers', icon: HandHeart },
     { to: '/appointments', label: 'Appointments', icon: CalendarDays },
+    { to: '/transport', label: 'Transport', icon: Hospital },
     { to: '/assistance', label: 'Get help', icon: HeartPulse },
   ]
   if (role === 'volunteer') return [{ to: '/volunteer/dashboard', label: 'Tasks', icon: HandHeart }, ...pub]
@@ -25,6 +28,7 @@ const navFor = (role: Role | undefined): NavItem[] => {
   ]
   return [
     ...pub,
+    { to: '/volunteers', label: 'Volunteers', icon: HandHeart },
     { to: '/assistance', label: 'Get help', icon: HeartPulse },
     { to: '/volunteer/dashboard', label: 'Volunteer', icon: HandHeart },
   ]
@@ -72,7 +76,7 @@ function NotificationMenu() {
 }
 
 function ProfileMenu() {
-  const { me, logout, resetDemo } = useStore()
+  const { me, mode, logout, resetDemo, switchMode, firebaseAvailable } = useStore()
   const [open, setOpen] = useState(false)
   const nav = useNavigate()
   const ref = useRef<HTMLDivElement>(null)
@@ -90,7 +94,8 @@ function ProfileMenu() {
             <p className="truncate text-sm font-semibold text-navy">{me.name}</p>
             <p className="text-xs capitalize text-slate-500">{me.role} account</p>
           </div>
-          <button onClick={() => { resetDemo(); setOpen(false) }} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">Reset demo data</button>
+          {mode === 'demo' && <button onClick={() => { resetDemo(); setOpen(false) }} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">Reset demo data</button>}
+          {firebaseAvailable && <button onClick={() => switchMode(mode === 'demo' ? 'firebase' : 'demo')} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">{mode === 'demo' ? 'Use Firebase account' : 'Switch to Judge Demo'}</button>}
           <button onClick={() => { logout(); setOpen(false); nav('/') }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-red-700 hover:bg-red-50"><LogOut size={18} />Sign out</button>
         </div>
       )}
@@ -112,7 +117,7 @@ export function Shell() {
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
           <Link to="/" className="flex items-center gap-2 text-navy">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-navy text-white"><HeartPulse size={22} /></span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-600 text-white shadow-sm"><HeartPulse size={22} /></span>
             <span className="text-lg font-bold">CareBridge</span>
           </Link>
           <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Main">
@@ -141,6 +146,7 @@ export function Shell() {
         CareBridge hackathon demo · Pune, Maharashtra · Sample data only · Not a medical service. Does not diagnose or prescribe.
       </footer>
       <Toasts />
+      <InstallPrompt />
     </div>
   )
 }
@@ -176,14 +182,16 @@ export function AdminShell() {
         <main className="min-w-0 flex-1 p-4 sm:p-8 fade-up"><Outlet /></main>
       </div>
       <Toasts />
+      <InstallPrompt />
     </div>
   )
 }
 
 /** Client-side guard for the demo only. Production must enforce roles with Security Rules + custom claims. */
 export function Protected({ roles, children, admin }: { roles: Role[]; children: ReactNode; admin?: boolean }) {
-  const { me } = useStore()
+  const { me, ready } = useStore()
   const loc = useLocation()
+  if (!ready) return <div className="mx-auto max-w-md py-16 text-center text-sm text-slate-600" role="status">Loading your secure session…</div>
   if (!me) return <Navigate to={admin ? '/admin/login' : '/login'} state={{ from: loc.pathname }} replace />
   if (!roles.includes(me.role)) return <Navigate to={home(me.role)} replace />
   return <>{children}</>

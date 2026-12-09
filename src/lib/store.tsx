@@ -1,18 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type {
   Appointment, ApptStatus, AssistRequest, AssistStatus, AuditLog, DoctorApplication, Donor, Notice,
-  Provider, Role, Task, TaskStatus, User, VerifStatus,
+  Provider, Rating, Role, Task, TaskStatus, TransportRequest, User, VerifStatus, VolunteerProfile,
 } from './types'
 import {
-  seedAppointments, seedApplications, seedAssist, seedAudit, seedDonors, seedProviders, seedTasks, seedUsers,
+  seedAppointments, seedApplications, seedAssist, seedAudit, seedDonors, seedProviders, seedRatings, seedTasks, seedUsers, seedVolunteers,
 } from './data'
 
 /**
- * DEMO DATA LAYER. State lives in localStorage so every role sees the same workflow state.
- * To move to Firebase, replace the actions below with Firestore reads/writes and Cloud Functions
- * (see README). UI components only talk to useStore(), so they will not need to change.
+ * Local-only Judge Demo store. Firebase mode lives in firebaseStore.tsx.
+ * Both providers implement this shared store contract for the same screens.
  */
-interface DB {
+export interface DB {
   users: User[]
   providers: Provider[]
   donors: Donor[]
@@ -22,6 +21,9 @@ interface DB {
   applications: DoctorApplication[]
   audit: AuditLog[]
   notices: Notice[]
+  volunteers: VolunteerProfile[]
+  ratings: Rating[]
+  rides: TransportRequest[]
   sessionId: string | null
 }
 
@@ -31,45 +33,60 @@ const nowIso = () => new Date().toISOString()
 
 const initial = (): DB => ({
   users: seedUsers, providers: seedProviders, donors: seedDonors, appointments: seedAppointments,
-  assists: seedAssist, tasks: seedTasks, applications: seedApplications, audit: seedAudit, notices: [], sessionId: null,
+  assists: seedAssist, tasks: seedTasks, applications: seedApplications, audit: seedAudit, notices: [],
+  volunteers: seedVolunteers, ratings: seedRatings, rides: [], sessionId: null,
 })
 
 function load(): DB {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw) as DB
+    if (raw) return { ...initial(), ...(JSON.parse(raw) as Partial<DB>) }
   } catch { /* ignore */ }
   return initial()
 }
 
 export interface Toast { id: string; kind: 'success' | 'error' | 'info'; text: string }
 
-interface Store extends DB {
+export type MaybePromise<T> = T | Promise<T>
+export interface AuthResult { user?: User; error?: string }
+
+export interface Store extends DB {
+  mode: 'demo' | 'firebase'
+  firebaseAvailable: boolean
+  switchMode: (mode: 'demo' | 'firebase') => void
+  ready: boolean
   me: User | null
   myApplication: DoctorApplication | null
   toasts: Toast[]
   toast: (kind: Toast['kind'], text: string) => void
   dismissToast: (id: string) => void
-  login: (email: string, password: string, portal: 'general' | 'admin') => string | null
-  register: (v: { name: string; email: string; password: string; role: Exclude<Role, 'admin'>; area: string; specialty?: string; regNo?: string; experience?: number }) => string | null
-  logout: () => void
-  resetDemo: () => void
-  bookAppointment: (v: Pick<Appointment, 'providerId' | 'mode' | 'date' | 'slot' | 'reason'>) => string | null
-  setAppointmentStatus: (id: string, status: ApptStatus, patch?: { date?: string; slot?: string }) => void
-  createAssist: (v: Omit<AssistRequest, 'id' | 'patientId' | 'patientName' | 'status' | 'createdAt' | 'matches'>) => AssistRequest
-  setAssistStatus: (id: string, status: AssistStatus) => void
-  createTask: (v: Pick<Task, 'category' | 'area' | 'details'>) => void
-  taskAction: (id: string, action: 'accept' | 'start' | 'complete' | 'cancel' | 'update', note?: string) => string | null
-  resubmitApplication: (note: string) => void
-  reviewApplication: (id: string, status: VerifStatus, note: string) => void
-  setProviderSuspended: (id: string, suspended: boolean) => void
-  markNoticesRead: () => void
+  login: (email: string, password: string, portal: 'general' | 'admin') => MaybePromise<AuthResult>
+  register: (v: { name: string; email: string; password: string; role: Exclude<Role, 'admin'>; area: string; specialty?: string; regNo?: string; experience?: number; licenseFile?: File; about?: string }) => MaybePromise<AuthResult>
+  logout: () => MaybePromise<void>
+  resetDemo: () => MaybePromise<void>
+  bookAppointment: (v: Pick<Appointment, 'providerId' | 'mode' | 'date' | 'slot' | 'reason'>) => MaybePromise<string | null>
+  setAppointmentStatus: (id: string, status: ApptStatus, patch?: { date?: string; slot?: string }) => MaybePromise<void>
+  createAssist: (v: Omit<AssistRequest, 'id' | 'patientId' | 'patientName' | 'status' | 'createdAt' | 'matches'>) => MaybePromise<AssistRequest>
+  setAssistStatus: (id: string, status: AssistStatus) => MaybePromise<void>
+  createTask: (v: Pick<Task, 'category' | 'area' | 'details'>) => MaybePromise<void>
+  taskAction: (id: string, action: 'accept' | 'start' | 'complete' | 'cancel' | 'update', note?: string) => MaybePromise<string | null>
+  resubmitApplication: (note: string) => MaybePromise<void>
+  reviewApplication: (id: string, status: VerifStatus, note: string) => MaybePromise<void>
+  setProviderSuspended: (id: string, suspended: boolean) => MaybePromise<void>
+  markNoticesRead: () => MaybePromise<void>
   matchDonors: (group: string, area: string) => Donor[]
+  registerDonor: (v: { group: string; area: string }) => MaybePromise<void>
+  setDonorAvailability: (available: boolean) => MaybePromise<void>
+  setDoctorAvailability: (slots: string[], availableDays: number[]) => MaybePromise<void>
+  submitRating: (v: { targetType: 'doctor'; appointmentId: string; rating: number; comment: string } | { targetType: 'volunteer'; taskId: string; rating: number; comment: string }) => MaybePromise<void>
+  downloadLicense: (applicationId: string) => Promise<void>
+  bookTransport: (v: Omit<TransportRequest, 'id' | 'patientId' | 'patientName' | 'hospitalName' | 'status' | 'createdAt'>) => MaybePromise<void>
+  setTransportStatus: (id: string, status: TransportRequest['status']) => MaybePromise<void>
 }
 
-const Ctx = createContext<Store | null>(null)
+export const Ctx = createContext<Store | null>(null)
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+export function DemoStoreProvider({ children, firebaseAvailable = false }: { children: ReactNode; firebaseAvailable?: boolean }) {
   const [db, setDb] = useState<DB>(load)
   const [toasts, setToasts] = useState<Toast[]>([])
 
@@ -101,34 +118,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   })
 
   const store: Store = {
-    ...db, me, myApplication, toasts, toast, dismissToast, matchDonors,
+    ...db, mode: 'demo', firebaseAvailable, ready: true,
+    switchMode: (mode) => { if (mode === 'firebase' && !firebaseAvailable) return; localStorage.setItem('carebridge-mode', mode); window.location.reload() },
+    me, myApplication, toasts, toast, dismissToast, matchDonors,
 
     login: (email, password, portal) => {
       const u = db.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase() && x.password === password)
-      if (!u) return 'Incorrect email or password.'
-      if (portal === 'admin' && u.role !== 'admin') return 'This account is not an admin account.'
-      if (portal === 'general' && u.role === 'admin') return 'Admins must sign in through the admin portal.'
+      if (!u) return { error: 'Incorrect email or password.' }
+      if (portal === 'admin' && u.role !== 'admin') return { error: 'This account is not an admin account.' }
+      if (portal === 'general' && u.role === 'admin') return { error: 'Admins must sign in through the admin portal.' }
       setDb((d) => ({ ...d, sessionId: u.id }))
-      return null
+      return { user: u }
     },
 
     register: (v) => {
-      if (db.users.some((u) => u.email.toLowerCase() === v.email.trim().toLowerCase())) return 'An account with this email already exists.'
+      if (db.users.some((u) => u.email.toLowerCase() === v.email.trim().toLowerCase())) return { error: 'An account with this email already exists.' }
       const id = uid('u')
-      const user: User = { id, name: v.name.trim(), email: v.email.trim(), password: v.password, role: v.role, area: v.area }
+      const user: User = { id, name: v.name.trim(), email: v.email.trim(), password: v.password, role: v.role, area: v.area, about: v.about }
       setDb((d) => {
         let n: DB = { ...d, users: [...d.users, user], sessionId: id }
         if (v.role === 'doctor') {
           const app: DoctorApplication = {
             id: uid('app'), userId: id, name: v.name.trim(), specialty: v.specialty ?? 'General Medicine',
-            regNo: v.regNo ?? '', area: v.area, experience: v.experience ?? 0, status: 'Pending review', createdAt: nowIso(),
+            regNo: v.regNo ?? '', area: v.area, experience: v.experience ?? 0, status: 'Pending review', createdAt: nowIso(), licenseFileName: v.licenseFile?.name,
           }
           n = { ...n, applications: [app, ...n.applications] }
           n = log(n, v.name, 'Doctor application submitted', app.id)
         }
+        if (v.role === 'volunteer') n = { ...n, volunteers: [{ id, name: user.name, area: v.area, about: v.about || 'CareBridge community volunteer.', rating: 0, reviewCount: 0, available: true }, ...n.volunteers] }
         return n
       })
-      return null
+      return { user }
     },
 
     logout: () => setDb((d) => ({ ...d, sessionId: null })),
@@ -232,7 +252,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const provider: Provider = {
             id: pid, kind: 'doctor', name: `${app.name}`, specialty: app.specialty, area: app.area, modes: ['online', 'offline'],
             rating: 0, experience: app.experience, verified: true, about: 'Verified by CareBridge admin review (demo). Sample profile text.',
-            slots: ['10:00', '11:00', '15:00', '16:00'],
+            slots: ['10:00', '11:00', '15:00', '16:00'], availableDays: [1, 2, 3, 4, 5],
           }
           n = { ...n, providers: [...n.providers, provider], users: n.users.map((u) => (u.id === app.userId ? { ...u, providerId: pid } : u)) }
         }
@@ -251,6 +271,48 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
 
     markNoticesRead: () => setDb((d) => ({ ...d, notices: d.notices.map((n) => (n.userId === d.sessionId ? { ...n, read: true } : n)) })),
+    registerDonor: (values) => {
+      if (!me) throw new Error('Sign in before registering as a donor.')
+      if (db.donors.some((donor) => donor.ownerUid === me.id)) throw new Error('You are already registered as a donor.')
+      setDb((d) => ({ ...d, donors: [{ id: uid('donor'), ownerUid: me.id, alias: 'Community donor', group: values.group, area: values.area, available: true, consent: true }, ...d.donors] }))
+    },
+    setDonorAvailability: (available) => {
+      if (!me) throw new Error('Sign in before changing donor availability.')
+      setDb((d) => ({ ...d, donors: d.donors.map((donor) => donor.ownerUid === me.id ? { ...donor, available } : donor) }))
+    },
+    setDoctorAvailability: (slots, availableDays) => {
+      if (!me?.providerId) throw new Error('A verified doctor profile is required to edit availability.')
+      setDb((d) => ({ ...d, providers: d.providers.map((provider) => provider.id === me.providerId ? { ...provider, slots, availableDays } : provider) }))
+    },
+    submitRating: (values) => {
+      if (!me || me.role !== 'patient') throw new Error('Sign in as a patient to leave a rating.')
+      const target = values.targetType === 'doctor'
+        ? db.appointments.find((appointment) => appointment.id === values.appointmentId && appointment.patientId === me.id && appointment.status === 'Completed')
+        : db.tasks.find((task) => task.id === values.taskId && task.patientId === me.id && task.status === 'Completed')
+      if (!target) throw new Error('Ratings are available after a completed appointment or task.')
+      if (db.ratings.some((review) => values.targetType === 'doctor' ? review.appointmentId === values.appointmentId : review.taskId === values.taskId)) throw new Error('You already rated this experience.')
+      const targetId = values.targetType === 'doctor' ? (target as Appointment).providerId : (target as Task).volunteerId
+      if (!targetId) throw new Error('There is no assigned provider to rate.')
+      const review: Rating = { id: uid('rating'), targetType: values.targetType, targetId, ...(values.targetType === 'doctor' ? { appointmentId: values.appointmentId } : { taskId: values.taskId }), patientId: me.id, reviewerName: me.name, rating: values.rating, comment: values.comment.trim(), createdAt: nowIso() }
+      setDb((d) => {
+        const ratings = [review, ...d.ratings]
+        if (values.targetType === 'doctor') {
+          const matching = ratings.filter((item) => item.targetType === 'doctor' && item.targetId === targetId)
+          return { ...d, ratings, providers: d.providers.map((p) => p.id === targetId ? { ...p, rating: matching.reduce((sum, item) => sum + item.rating, 0) / matching.length, reviewCount: matching.length } : p) }
+        }
+        const matching = ratings.filter((item) => item.targetType === 'volunteer' && item.targetId === targetId)
+        return { ...d, ratings, volunteers: d.volunteers.map((v) => v.id === targetId ? { ...v, rating: matching.reduce((sum, item) => sum + item.rating, 0) / matching.length, reviewCount: matching.length } : v) }
+      })
+    },
+    downloadLicense: async (applicationId) => { const app = db.applications.find((item) => item.id === applicationId); if (!app?.licenseFileName) throw new Error('No license document was attached to this sample application.') },
+    bookTransport: (values) => {
+      if (!me || me.role !== 'patient') throw new Error('Sign in as a patient to request transport.')
+      const hospital = db.providers.find((p) => p.id === values.hospitalId)
+      if (!hospital) throw new Error('Choose a hospital from the directory.')
+      const ride: TransportRequest = { ...values, hospitalName: hospital.name, id: uid('ride'), patientId: me.id, patientName: me.name, status: 'Requested', createdAt: nowIso() }
+      setDb((d) => ({ ...d, rides: [ride, ...d.rides] }))
+    },
+    setTransportStatus: (id, status) => setDb((d) => ({ ...d, rides: d.rides.map((ride) => ride.id === id ? { ...ride, status } : ride) })),
   }
 
   const value = useMemo(() => store, [store]) // eslint-disable-line react-hooks/exhaustive-deps

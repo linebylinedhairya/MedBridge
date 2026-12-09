@@ -7,7 +7,7 @@ import { Button, Card, Chip, Empty, Field, inputCls, Modal, PageHeader, StatusCh
 type View = 'available' | 'active' | 'completed'
 
 export default function Volunteer() {
-  const { tasks, me, taskAction, toast } = useStore()
+  const { tasks, me, taskAction, toast, ratings } = useStore()
   const [view, setView] = useState<View>('available')
   const [open, setOpen] = useState<string | null>(null)
   const [note, setNote] = useState('')
@@ -19,17 +19,17 @@ export default function Volunteer() {
     active: mine.filter((t) => ['Assigned', 'In progress'].includes(t.status)),
     completed: mine.filter((t) => t.status === 'Completed'),
   }
-  const act = (t: Task, a: 'accept' | 'start' | 'complete') => {
+  const act = async (t: Task, a: 'accept' | 'start' | 'complete') => {
     setBusy(t.id + a)
-    setTimeout(() => {
-      const e = taskAction(t.id, a, note.trim() || undefined)
+    try {
+      const e = await taskAction(t.id, a, note.trim() || undefined)
       setBusy(null)
       if (e) return toast('error', e)
       toast('success', a === 'accept' ? 'Task accepted. It moved to Active.' : a === 'start' ? 'Task started.' : 'Task completed. Thank you!')
       setNote('')
       if (a === 'accept') setView('active')
       if (a === 'complete') setView('completed')
-    }, 400)
+    } catch (error) { setBusy(null); toast('error', error instanceof Error ? error.message : 'Could not update task.') }
   }
   const steps = ['Available', 'Assigned', 'In progress', 'Completed']
   const detail = tasks.find((t) => t.id === open)
@@ -38,6 +38,7 @@ export default function Volunteer() {
   return (
     <div>
       <PageHeader title="Volunteer tasks" subtitle="Practical, non-clinical help. You will never see patient medical records." />
+      <Card className="mb-5"><h2 className="font-bold text-navy">My community ratings</h2>{ratings.filter((r) => r.targetType === 'volunteer' && r.targetId === me?.id).length ? <div className="mt-2 space-y-2">{ratings.filter((r) => r.targetType === 'volunteer' && r.targetId === me?.id).map((r) => <p key={r.id} className="text-sm text-slate-700">★ {r.rating}/5 · {r.reviewerName}{r.comment ? ` — ${r.comment}` : ''}</p>)}</div> : <p className="mt-1 text-sm text-slate-600">Feedback appears here after patients rate completed tasks.</p>}</Card>
       <div className="mb-6 flex gap-2" role="tablist">
         {labels.map((l) => (
           <button key={l.id} role="tab" aria-selected={view === l.id} onClick={() => setView(l.id)}
@@ -84,7 +85,7 @@ export default function Volunteer() {
                 <div className="flex gap-2">
                   {detail.status === 'Assigned' && <Button onClick={() => { act(detail, 'start'); setOpen(null) }}>Start task</Button>}
                   {detail.status === 'In progress' && <>
-                    <Button variant="secondary" onClick={() => { if (!note.trim()) return toast('error', 'Write a short note first.'); const e = taskAction(detail.id, 'update', note.trim()); if (e) toast('error', e); else { toast('success', 'Progress update sent.'); setNote('') } }}>Send update</Button>
+                    <Button variant="secondary" onClick={async () => { if (!note.trim()) return toast('error', 'Write a short note first.'); try { const e = await taskAction(detail.id, 'update', note.trim()); if (e) toast('error', e); else { toast('success', 'Progress update sent.'); setNote('') } } catch { toast('error', 'Could not send the update.') } }}>Send update</Button>
                     <Button onClick={() => { act(detail, 'complete'); setOpen(null) }}>Mark completed</Button>
                   </>}
                 </div>

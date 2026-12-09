@@ -1,4 +1,4 @@
-import type { AssistRequest, Appointment, AuditLog, DoctorApplication, Donor, Provider, Task, User } from './types'
+import type { AssistRequest, Appointment, AuditLog, DoctorApplication, Donor, Provider, Rating, Task, User, VolunteerProfile } from './types'
 
 // All data below is FICTIONAL SAMPLE DATA for a hackathon demo.
 export const AREAS = ['Kothrud', 'Baner', 'Hinjewadi', 'Shivajinagar', 'Hadapsar', 'Viman Nagar', 'Wakad', 'Camp']
@@ -25,6 +25,13 @@ export const seedProviders: Provider[] = [
   { id: 'l1', kind: 'lab', name: 'Sample Diagnostics Lab', area: 'Camp', modes: ['offline'], rating: 4.3, verified: true, about: 'Fictional diagnostic laboratory for demo.', slots: [] },
   { id: 'b1', kind: 'bloodbank', name: 'Sample Community Blood Bank', area: 'Shivajinagar', modes: ['offline'], rating: 4.6, verified: true, emergency: true, about: 'Fictional blood bank. Compatibility must be confirmed by professionals.', slots: [] },
 ]
+
+export const seedVolunteers: VolunteerProfile[] = [
+  { id: 'u-vol', name: 'Arjun Rao (Demo Volunteer)', area: 'Baner', about: 'Available for hospital transport and community errands.', rating: 4.8, reviewCount: 12, available: true },
+  { id: 'vol2', name: 'Maya Desai (Sample Volunteer)', area: 'Kothrud', about: 'Helps with errands, supplies and check-in visits.', rating: 4.6, reviewCount: 8, available: true },
+  { id: 'vol3', name: 'Ishaan Shah (Sample Volunteer)', area: 'Viman Nagar', about: 'Available for transport and pharmacy pickups.', rating: 4.9, reviewCount: 6, available: true },
+]
+export const seedRatings: Rating[] = []
 
 export const seedUsers: User[] = [
   { id: 'u-patient', name: 'Priya Sharma (Demo)', email: 'patient@carebridge.demo', password: 'demo1234', role: 'patient', area: 'Kothrud' },
