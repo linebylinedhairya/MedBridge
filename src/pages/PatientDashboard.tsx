@@ -7,10 +7,11 @@ import RatingForm from '../components/RatingForm'
 
 export default function PatientDashboard() {
   const { t } = useI18n()
-  const { me, appointments, assists, tasks, ratings, submitRating } = useStore()
+  const { me, appointments, assists, tasks, ratings, submitRating, doctorComplaints } = useStore()
   const a = appointments.filter((x) => x.patientId === me?.id)
   const r = assists.filter((x) => x.patientId === me?.id)
   const supportTasks = tasks.filter((x) => x.patientId === me?.id)
+  const myComplaints = doctorComplaints.filter((complaint) => complaint.patientId === me?.id)
   const tasksToRate = supportTasks.filter((task) => task.status === 'Completed' && task.volunteerId && !ratings.some((rating) => rating.targetType === 'volunteer' && rating.taskId === task.id))
   const disrupted = a.filter((x) => x.status === 'Disrupted')
   const stats = [
@@ -29,6 +30,7 @@ export default function PatientDashboard() {
       <PageHeader title={`${t('Hello')}, ${me?.name.split(' ')[0]}`} subtitle="Your appointments, requests and support tasks at a glance." />
       {disrupted.length > 0 && <Link to="/appointments" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-900"><AlertTriangle className="mt-0.5 shrink-0" size={20} /><span><strong>{disrupted.length} appointment{disrupted.length === 1 ? '' : 's'} need a replacement.</strong><span className="block text-sm">A doctor is unavailable. Review the change and choose another available provider or slot.</span></span></Link>}
       {tasksToRate.length > 0 && <Card className="border-violet-200 bg-violet-50/60"><div className="mb-2"><h2 className="font-bold text-navy">Thank your volunteer</h2><p className="mt-1 text-sm text-slate-600">Your support task is complete. Share a rating to recognize the volunteer’s help.</p></div><div className="divide-y divide-violet-100">{tasksToRate.map((task) => <div key={task.id} className="py-3 first:pt-1"><p className="text-sm font-semibold text-navy">{task.category} · {task.volunteerName}</p><RatingForm key={`dashboard-vol-rating-${task.id}`} title="How was the volunteer support?" onSubmit={async (rating, comment) => { await submitRating({ targetType: 'volunteer', taskId: task.id, rating, comment }) }} /></div>)}</div></Card>}
+      {myComplaints.length > 0 && <Card><h2 className="font-bold text-navy">My doctor reports</h2><ul className="mt-2 divide-y divide-slate-100">{myComplaints.map((complaint) => <li key={complaint.id} className="py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-navy">{complaint.providerName} · {complaint.category}</p><StatusChip status={complaint.status} /></div><p className="mt-1 line-clamp-2 text-sm text-slate-600">{complaint.details}</p>{complaint.adminNote && <p className="mt-1 text-sm text-slate-600">Admin response: {complaint.adminNote}</p>}</li>)}</ul></Card>}
       <div className="grid gap-4 sm:grid-cols-3">
         {stats.map((s) => (
           <Card key={s.label}>

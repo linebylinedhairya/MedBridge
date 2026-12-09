@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type {
-  Appointment, ApptStatus, AssistRequest, AssistStatus, AuditLog, DoctorApplication, Donor, Notice,
+  Appointment, ApptStatus, AssistRequest, AssistStatus, AuditLog, DoctorApplication, DoctorComplaint, DoctorComplaintStatus, Donor, Notice,
   Provider, Rating, Role, Task, TaskStatus, TransportRequest, User, VerifStatus, VolunteerProfile,
 } from './types'
 import {
@@ -23,6 +23,7 @@ export interface DB {
   notices: Notice[]
   volunteers: VolunteerProfile[]
   ratings: Rating[]
+  doctorComplaints: DoctorComplaint[]
   rides: TransportRequest[]
   sessionId: string | null
 }
@@ -34,7 +35,7 @@ const nowIso = () => new Date().toISOString()
 const initial = (): DB => ({
   users: seedUsers, providers: seedProviders, donors: seedDonors, appointments: seedAppointments,
   assists: seedAssist, tasks: seedTasks, applications: seedApplications, audit: seedAudit, notices: [],
-  volunteers: seedVolunteers, ratings: seedRatings, rides: [], sessionId: null,
+  volunteers: seedVolunteers, ratings: seedRatings, doctorComplaints: [], rides: [], sessionId: null,
 })
 
 function load(): DB {
@@ -72,7 +73,9 @@ export interface Store extends DB {
   taskAction: (id: string, action: 'accept' | 'start' | 'complete' | 'cancel' | 'update', note?: string) => MaybePromise<string | null>
   resubmitApplication: (note: string) => MaybePromise<void>
   reviewApplication: (id: string, status: VerifStatus, note: string) => MaybePromise<void>
-  setProviderSuspended: (id: string, suspended: boolean) => MaybePromise<void>
+  setProviderSuspended: (id: string, suspended: boolean, reason?: string) => MaybePromise<void>
+  createDoctorComplaint: (values: Pick<DoctorComplaint, 'providerId' | 'providerName' | 'category' | 'details' | 'appointmentId'>) => MaybePromise<void>
+  reviewDoctorComplaint: (id: string, status: DoctorComplaintStatus, note: string) => MaybePromise<void>
   markNoticesRead: () => MaybePromise<void>
   matchDonors: (group: string, area: string) => Donor[]
   registerDonor: (v: { group: string; area: string; bloodBankName: string; bloodBankRegistration: string; bloodBankPhone: string; proofFile: File }) => MaybePromise<void>
@@ -272,9 +275,41 @@ export function DemoStoreProvider({ children, firebaseAvailable = false }: { chi
       })
     },
 
-    setProviderSuspended: (id, suspended) => {
-      if (me?.role !== 'admin') return
-      setDb((d) => log({ ...d, providers: d.providers.map((p) => (p.id === id ? { ...p, suspended } : p)) }, me.name, suspended ? 'Provider suspended' : 'Provider reinstated', id))
+    setProviderSuspended: (id, suspended, reason) => {
+      if (me?.role !== 'admin') throw new Error('Only admins can suspend or reinstate providers.')
+      const provider = db.providers.find((item) => item.id === id)
+      if (!provider) throw new Error('Provider not found.')
+      if (suspended && (reason?.trim().length ?? 0) < 10) throw new Error('Add a patient-facing explanation of at least 10 characters.')
+      setDb((current) => {
+        const active = suspended ? current.appointments.filter((appointment) => appointment.providerId === id && appointment.date >= new Date().toISOString().slice(0, 10) && ['Requested', 'Confirmed', 'Rescheduled'].includes(appointment.status)) : []
+        let next: DB = {
+          ...current,
+          providers: current.providers.map((item) => item.id === id ? { ...item, suspended, suspensionReason: suspended ? reason?.trim() : undefined } : item),
+          appointments: current.appointments.map((appointment) => active.some((item) => item.id === appointment.id) ? { ...appointment, status: 'Disrupted', disruptedFromProviderId: id, disruptedFromProviderName: provider.name, disruptionReason: reason?.trim() } : appointment),
+        }
+        for (const appointment of active) next = notify(next, appointment.patientId, `Your appointment with ${provider.name} was disrupted. ${reason?.trim()}`)
+        return log(next, me.name, suspended ? `Provider suspended: ${reason?.trim()}` : 'Provider reinstated', id)
+      })
+    },
+
+    createDoctorComplaint: (values) => {
+      if (!me || me.role !== 'patient') throw new Error('Sign in as a patient to report a concern.')
+      const provider = db.providers.find((item) => item.id === values.providerId && item.kind === 'doctor')
+      if (!provider) throw new Error('Doctor not found.')
+      if (values.appointmentId && !db.appointments.some((appointment) => appointment.id === values.appointmentId && appointment.patientId === me.id && appointment.providerId === provider.id)) throw new Error('Select one of your appointments with this doctor.')
+      const complaint: DoctorComplaint = { ...values, id: uid('complaint'), patientId: me.id, patientName: me.name, status: 'Pending review', createdAt: nowIso() }
+      setDb((current) => ({ ...current, doctorComplaints: [complaint, ...current.doctorComplaints] }))
+    },
+
+    reviewDoctorComplaint: (id, status, note) => {
+      if (me?.role !== 'admin') throw new Error('Only admins can review doctor complaints.')
+      const complaint = db.doctorComplaints.find((item) => item.id === id)
+      if (!complaint) throw new Error('Complaint not found.')
+      if (status === 'Dismissed' && note.trim().length < 5) throw new Error('Add a short explanation before dismissing a complaint.')
+      setDb((current) => {
+        const next: DB = { ...current, doctorComplaints: current.doctorComplaints.map((item) => item.id === id ? { ...item, status, adminNote: note.trim() || undefined } : item) }
+        return log(notify(next, complaint.patientId, `Your report about ${complaint.providerName} is now ${status}.${note.trim() ? ` Admin note: ${note.trim()}` : ''}`), me.name, `Doctor complaint ${status.toLowerCase()}`, id)
+      })
     },
 
     markNoticesRead: () => setDb((d) => ({ ...d, notices: d.notices.map((n) => (n.userId === d.sessionId ? { ...n, read: true } : n)) })),

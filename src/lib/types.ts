@@ -27,6 +27,7 @@ export interface Provider {
   experience?: number
   verified: boolean
   suspended?: boolean
+  suspensionReason?: string
   available?: boolean
   emergency?: boolean
   about: string
@@ -49,6 +50,7 @@ export interface Appointment {
   createdAt: string
   disruptedFromProviderId?: string
   disruptedFromProviderName?: string
+  disruptionReason?: string
 }
 
 export interface VolunteerProfile {
@@ -72,6 +74,21 @@ export interface Rating {
   rating: number
   comment: string
   createdAt: string
+}
+
+export type DoctorComplaintStatus = 'Pending review' | 'Under review' | 'Resolved' | 'Dismissed'
+export interface DoctorComplaint {
+  id: string
+  patientId: string
+  patientName: string
+  providerId: string
+  providerName: string
+  appointmentId?: string
+  category: string
+  details: string
+  status: DoctorComplaintStatus
+  createdAt: string
+  adminNote?: string
 }
 
 export interface Donor {
@@ -177,6 +194,6 @@ export interface Notice {
   text: string
   at: string
   read: boolean
-  relatedType?: 'appointment' | 'task' | 'donor' | 'application' | 'request'
+  relatedType?: 'appointment' | 'task' | 'donor' | 'application' | 'request' | 'doctorComplaint'
   relatedId?: string
 }

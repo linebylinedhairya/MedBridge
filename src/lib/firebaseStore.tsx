@@ -8,7 +8,7 @@ import {
 } from 'firebase/auth'
 import { getBytes, ref as storageRef, uploadBytes } from 'firebase/storage'
 import type {
-  Appointment, ApptStatus, AssistRequest, AssistStatus, AuditLog, DoctorApplication, Donor, Notice,
+  Appointment, ApptStatus, AssistRequest, AssistStatus, AuditLog, DoctorApplication, DoctorComplaint, DoctorComplaintStatus, Donor, Notice,
   Provider, Rating, Role, Task, TaskStatus, TransportRequest, User, VerifStatus, VolunteerProfile,
 } from './types'
 import { seedDonors, seedProviders } from './data'
@@ -20,7 +20,7 @@ const uid = (prefix: string) => `${prefix}-${crypto.randomUUID()}`
 const message = (e: unknown) => e instanceof Error ? e.message : 'Something went wrong. Please try again.'
 const notice = (id: string, userId: string, text: string, relatedType: NonNullable<Notice['relatedType']>, relatedId: string): Notice => ({ id, userId, text, at: nowIso(), read: false, relatedType, relatedId })
 const emptyDB = (): DB => ({
-  users: [], providers: [], donors: seedDonors, appointments: [], assists: [], tasks: [], applications: [], audit: [], notices: [], volunteers: [], ratings: [], rides: [], sessionId: null,
+  users: [], providers: [], donors: seedDonors, appointments: [], assists: [], tasks: [], applications: [], audit: [], notices: [], volunteers: [], ratings: [], doctorComplaints: [], rides: [], sessionId: null,
 })
 
 function records<T>(q: Query<DocumentData>, update: (items: T[]) => void, fail: (error: unknown) => void): Unsubscribe {
@@ -127,12 +127,14 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
       listen<TransportRequest>('transport requests', collection(db, 'rides'), 'rides')
       listen<DoctorApplication>('doctor applications', collection(db, 'applications'), 'applications')
       listen<AuditLog>('audit logs', collection(db, 'auditLogs'), 'audit')
+      listen<DoctorComplaint>('doctor complaints', collection(db, 'doctorComplaints'), 'doctorComplaints')
     } else {
       setState((current) => ({ ...current, users: [me] }))
       if (me.role === 'patient') {
         listen<Appointment>('appointments', query(collection(db, 'appointments'), where('patientId', '==', me.id)), 'appointments')
         listen<AssistRequest>('medical requests', query(collection(db, 'assists'), where('patientId', '==', me.id)), 'assists')
         listen<TransportRequest>('transport requests', query(collection(db, 'rides'), where('patientId', '==', me.id)), 'rides')
+        listen<DoctorComplaint>('doctor complaints', query(collection(db, 'doctorComplaints'), where('patientId', '==', me.id)), 'doctorComplaints')
       }
       if (me.role === 'doctor' && me.providerId) {
         listen<Appointment>('appointments', query(collection(db, 'appointments'), where('providerId', '==', me.providerId)), 'appointments')
@@ -321,7 +323,43 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
       batch.set(doc(db, 'auditLogs', log.id), log)
       await batch.commit()
     },
-    setProviderSuspended: async (id, suspended) => { await updateDoc(doc(db, 'providers', id), { suspended }) },
+    setProviderSuspended: async (id, suspended, reason) => {
+      if (me?.role !== 'admin') throw new Error('Only admins can suspend or reinstate providers.')
+      const provider = state.providers.find((item) => item.id === id)
+      if (!provider) throw new Error('Provider not found.')
+      if (suspended && (reason?.trim().length ?? 0) < 10) throw new Error('Add a patient-facing explanation of at least 10 characters.')
+      const active = suspended ? state.appointments.filter((appointment) => appointment.providerId === id && appointment.date >= new Date().toISOString().slice(0, 10) && ['Requested', 'Confirmed', 'Rescheduled'].includes(appointment.status)) : []
+      const batch = writeBatch(db)
+      batch.update(doc(db, 'providers', id), { suspended, suspensionReason: suspended ? reason?.trim() : '' })
+      for (const appointment of active) {
+        batch.update(doc(db, 'appointments', appointment.id), { status: 'Disrupted', disruptedFromProviderId: id, disruptedFromProviderName: provider.name, disruptionReason: reason?.trim() })
+        const noticeId = uid('notice')
+        batch.set(doc(db, 'notices', noticeId), notice(noticeId, appointment.patientId, `Your appointment with ${provider.name} was disrupted. ${reason?.trim()}`, 'appointment', appointment.id))
+      }
+      const log: AuditLog = { id: uid('log'), actor: me.name, action: suspended ? `Provider suspended: ${reason?.trim()}` : 'Provider reinstated', target: id, at: nowIso() }
+      batch.set(doc(db, 'auditLogs', log.id), log)
+      await batch.commit()
+    },
+    createDoctorComplaint: async (values) => {
+      if (!me || me.role !== 'patient') throw new Error('Sign in as a patient to report a concern.')
+      const provider = state.providers.find((item) => item.id === values.providerId && item.kind === 'doctor')
+      if (!provider) throw new Error('Doctor not found.')
+      if (values.appointmentId && !state.appointments.some((appointment) => appointment.id === values.appointmentId && appointment.patientId === me.id && appointment.providerId === provider.id)) throw new Error('Select one of your appointments with this doctor.')
+      await addDoc(collection(db, 'doctorComplaints'), { ...values, patientId: me.id, patientName: me.name, status: 'Pending review', createdAt: nowIso() })
+    },
+    reviewDoctorComplaint: async (id, status, noteText) => {
+      if (!me || me.role !== 'admin') throw new Error('Only admins can review doctor complaints.')
+      const complaint = state.doctorComplaints.find((item) => item.id === id)
+      if (!complaint) throw new Error('Complaint not found.')
+      if (status === 'Dismissed' && noteText.trim().length < 5) throw new Error('Add a short explanation before dismissing a complaint.')
+      const batch = writeBatch(db)
+      batch.update(doc(db, 'doctorComplaints', id), { status, adminNote: noteText.trim() })
+      const noticeId = uid('notice')
+      batch.set(doc(db, 'notices', noticeId), notice(noticeId, complaint.patientId, `Your report about ${complaint.providerName} is now ${status}.${noteText.trim() ? ` Admin note: ${noteText.trim()}` : ''}`, 'doctorComplaint', id))
+      const log: AuditLog = { id: uid('log'), actor: me.name, action: `Doctor complaint ${status.toLowerCase()}`, target: id, at: nowIso() }
+      batch.set(doc(db, 'auditLogs', log.id), log)
+      await batch.commit()
+    },
     markNoticesRead: async () => {
       const batch = writeBatch(db)
       state.notices.filter((notice) => notice.userId === me?.id && !notice.read).forEach((notice) => batch.update(doc(db, 'notices', notice.id), { read: true }))

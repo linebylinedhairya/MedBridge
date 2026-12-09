@@ -32,7 +32,7 @@ export function AppointmentCard({ a, onCancel, feedback }: { a: Appointment; onC
       </div>
       <div className="mt-4"><Timeline steps={steps} current={cur} failed={a.status === 'Disrupted' || a.status === 'Cancelled' || a.status === 'No-show'} /></div>
       {a.status === 'Rescheduled' && <p className="mt-2 text-sm text-slate-600">The doctor rescheduled this appointment to the date and time above.</p>}
-      {a.status === 'Disrupted' && <p className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-900">{a.disruptedFromProviderName ?? a.providerName} is unavailable. This booking is no longer active; choose a replacement below.</p>}
+      {a.status === 'Disrupted' && <p className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-900"><strong>{a.disruptedFromProviderName ?? a.providerName} is unavailable.</strong> This booking is no longer active; choose a replacement below.{a.disruptionReason && <span className="mt-1 block">Admin explanation: {a.disruptionReason}</span>}</p>}
       {feedback}
       {onCancel && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status) && (
         <div className="mt-4"><Button variant="danger" size="sm" onClick={onCancel}>Cancel appointment</Button></div>

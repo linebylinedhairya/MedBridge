@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Activity, AlertTriangle, BadgeCheck, CalendarDays, ClipboardList, Droplet, HandHeart, Hospital, Users } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Activity, AlertTriangle, BadgeCheck, CalendarDays, ClipboardList, Droplet, HandHeart, Hospital, Users, MessageSquareWarning } from 'lucide-react'
 import { useStore } from '../lib/store'
 import type { AssistStatus, DoctorApplication, VerifStatus } from '../lib/types'
 import { Button, Card, Chip, Empty, inputCls, PageHeader, StatusChip } from '../components/ui'
@@ -7,7 +8,7 @@ import { useI18n } from '../lib/i18n'
 
 export function AdminDashboard() {
   const { t } = useI18n()
-  const { applications, users, assists, tasks, appointments, providers, donors } = useStore()
+  const { applications, users, assists, tasks, appointments, providers, donors, doctorComplaints } = useStore()
   const stats = [
     { icon: BadgeCheck, label: t('Pending doctor applications'), n: applications.filter((a) => ['Submitted', 'Pending review', 'Under review'].includes(a.status)).length },
     { icon: Users, label: t('Users'), n: users.length },
@@ -17,6 +18,7 @@ export function AdminDashboard() {
     { icon: ClipboardList, label: t('Appointments'), n: appointments.length },
     { icon: Droplet, label: t('Donor applications pending review'), n: donors.filter((d) => d.verificationStatus === 'Pending review').length },
     { icon: CalendarDays, label: t('Disrupted appointments'), n: appointments.filter((a) => a.status === 'Disrupted').length },
+    { icon: MessageSquareWarning, label: 'Open doctor reports', n: doctorComplaints.filter((complaint) => !['Resolved', 'Dismissed'].includes(complaint.status)).length },
   ]
   return (
     <div>
@@ -65,7 +67,7 @@ function ApplicationCard({ a }: { a: DoctorApplication }) {
           </div>
         </div>
       )}
-      {a.status === 'Approved' && <div className="mt-4"><Button size="sm" variant="danger" onClick={() => act('Suspended', false)}>Suspend doctor</Button></div>}
+      {a.status === 'Approved' && <p className="mt-4 text-xs text-slate-600">To suspend this doctor, open <Link className="font-semibold text-med underline" to="/admin/providers">Providers</Link> and enter a patient-facing explanation.</p>}
     </Card>
   )
 }
@@ -158,18 +160,51 @@ export function AdminUsers() {
 }
 
 export function AdminProviders() {
-  const { providers, setProviderSuspended, toast } = useStore()
+  const { providers, doctorComplaints, reviewDoctorComplaint, setProviderSuspended, toast } = useStore()
+  const [suspensionReasons, setSuspensionReasons] = useState<Record<string, string>>({})
+  const [suspensionErrors, setSuspensionErrors] = useState<Record<string, string>>({})
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({})
+  const [filter, setFilter] = useState('open')
+  const visibleComplaints = doctorComplaints.filter((complaint) => filter === 'all' || !['Resolved', 'Dismissed'].includes(complaint.status))
+  const suspend = async (id: string) => {
+    try {
+      await setProviderSuspended(id, true, suspensionReasons[id] ?? '')
+      toast('success', 'Doctor suspended. Affected patients were notified with this explanation.')
+      setSuspensionReasons((current) => ({ ...current, [id]: '' }))
+      setSuspensionErrors((current) => ({ ...current, [id]: '' }))
+    } catch (error) { setSuspensionErrors((current) => ({ ...current, [id]: error instanceof Error ? error.message : 'Could not suspend this doctor.' })) }
+  }
+  const reinstate = async (id: string) => {
+    try { await setProviderSuspended(id, false); toast('success', 'Doctor reinstated. New booking requests can be received.') }
+    catch (error) { toast('error', error instanceof Error ? error.message : 'Could not reinstate this doctor.') }
+  }
+  const review = async (id: string, status: 'Under review' | 'Resolved' | 'Dismissed') => {
+    try {
+      await reviewDoctorComplaint(id, status, reviewNotes[id] ?? '')
+      toast('success', `Complaint marked ${status.toLowerCase()}. The patient was notified.`)
+      setReviewNotes((current) => ({ ...current, [id]: '' }))
+    } catch (error) { toast('error', error instanceof Error ? error.message : 'Could not update this complaint.') }
+  }
   return (
     <div>
-      <PageHeader title="Providers" subtitle="Suspended providers disappear from the directory and cannot receive bookings." />
+      <PageHeader title="Providers" subtitle="Review private doctor reports and record a patient-facing explanation when suspending a doctor." />
+      <section className="mb-7" aria-labelledby="doctor-reports-title">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 id="doctor-reports-title" className="flex items-center gap-2 font-bold text-navy"><MessageSquareWarning size={20} />Patient doctor reports · {visibleComplaints.length}</h2><select className={inputCls} aria-label="Filter doctor reports" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="open">Open reports</option><option value="all">All reports</option></select></div>
+        {visibleComplaints.length === 0 ? <Card><p className="text-sm text-slate-600">No reports need review.</p></Card> : <div className="space-y-3">{visibleComplaints.map((complaint) => <Card key={complaint.id}>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-bold text-navy">{complaint.category} · {complaint.providerName}</p><p className="text-sm text-slate-600">Reported by {complaint.patientName} · {new Date(complaint.createdAt).toLocaleString()}</p>{complaint.appointmentId && <p className="text-xs text-slate-500">Appointment reference: {complaint.appointmentId}</p>}</div><Chip tone={complaint.status === 'Pending review' ? 'amber' : complaint.status === 'Dismissed' ? 'grey' : complaint.status === 'Resolved' ? 'green' : 'blue'}>{complaint.status}</Chip></div>
+          <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{complaint.details}</p>
+          {complaint.adminNote && <p className="mt-2 text-sm text-slate-600">Previous admin note: {complaint.adminNote}</p>}
+          {!['Resolved', 'Dismissed'].includes(complaint.status) && <div className="mt-3 space-y-2"><input className={inputCls} aria-label={`Private response for complaint from ${complaint.patientName}`} placeholder="Private response to patient (required to dismiss)" value={reviewNotes[complaint.id] ?? ''} onChange={(event) => setReviewNotes((current) => ({ ...current, [complaint.id]: event.target.value }))} /><div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" onClick={() => void review(complaint.id, 'Under review')}>Mark under review</Button><Button size="sm" onClick={() => void review(complaint.id, 'Resolved')}>Resolve and notify</Button><Button size="sm" variant="danger" onClick={() => void review(complaint.id, 'Dismissed')}>Dismiss</Button></div></div>}
+        </Card>)}</div>}
+      </section>
       <Card className="overflow-x-auto !p-0">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-slate-600"><tr><th className="p-3">Name</th><th className="p-3">Type</th><th className="p-3">Area</th><th className="p-3">Status</th><th className="p-3"><span className="sr-only">Action</span></th></tr></thead>
+          <thead className="bg-slate-50 text-slate-600"><tr><th className="p-3">Name</th><th className="p-3">Type</th><th className="p-3">Area</th><th className="p-3">Status / reason</th><th className="p-3"><span className="sr-only">Action</span></th></tr></thead>
           <tbody>{providers.map((p) => (
             <tr key={p.id} className="border-t border-slate-100">
               <td className="p-3 font-semibold text-navy">{p.name}</td><td className="p-3 capitalize">{p.kind}</td><td className="p-3">{p.area}</td>
-              <td className="p-3"><Chip tone={p.suspended ? 'red' : p.kind === 'doctor' && p.available === false ? 'amber' : 'green'}>{p.suspended ? 'Suspended' : p.kind === 'doctor' && p.available === false ? 'Temporarily unavailable' : 'Listed'}</Chip></td>
-              <td className="p-3 text-right"><Button size="sm" variant={p.suspended ? 'secondary' : 'danger'} onClick={async () => { try { await setProviderSuspended(p.id, !p.suspended); toast('success', p.suspended ? 'Provider reinstated.' : 'Provider suspended.') } catch { toast('error', 'Could not update provider.') } }}>{p.suspended ? 'Reinstate' : 'Suspend'}</Button></td>
+              <td className="p-3"><Chip tone={p.suspended ? 'red' : p.kind === 'doctor' && p.available === false ? 'amber' : 'green'}>{p.suspended ? 'Suspended' : p.kind === 'doctor' && p.available === false ? 'Temporarily unavailable' : 'Listed'}</Chip>{p.suspended && p.suspensionReason && <p className="mt-1 max-w-xs text-xs text-slate-600">{p.suspensionReason}</p>}</td>
+          <td className="min-w-64 p-3 text-right">{p.suspended ? <Button size="sm" variant="secondary" onClick={() => void reinstate(p.id)}>Reinstate</Button> : <div className="space-y-2"><textarea className={`${inputCls} min-w-56 text-left`} rows={2} maxLength={300} placeholder="Patient-facing suspension explanation (required)" aria-label={`Suspension explanation for ${p.name}`} value={suspensionReasons[p.id] ?? ''} onChange={(event) => setSuspensionReasons((current) => ({ ...current, [p.id]: event.target.value }))} />{suspensionErrors[p.id] && <p role="alert" className="text-left text-xs text-red-700">{suspensionErrors[p.id]}</p>}<Button size="sm" variant="danger" disabled={(suspensionReasons[p.id]?.trim().length ?? 0) < 10} onClick={() => void suspend(p.id)}>Suspend</Button></div>}</td>
             </tr>
           ))}</tbody>
         </table>

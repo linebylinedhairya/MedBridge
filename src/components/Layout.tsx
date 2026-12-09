@@ -11,6 +11,7 @@ import InstallPrompt from './InstallPrompt'
 import GuidedTour from './GuidedTour'
 import { useI18n } from '../lib/i18n'
 import { useTheme } from '../lib/theme'
+import { ADMIN_CONTACT_EMAIL } from '../lib/contact'
 
 interface NavItem { to: string; label: string; icon: LucideIcon }
 const navKey: Record<string, string> = { Dashboard: 'dashboard', Explore: 'explore', Volunteers: 'volunteers', Appointments: 'appointments', Transport: 'transport', 'Get help': 'getHelp', Tasks: 'tasks', Verification: 'verification' }
@@ -176,7 +177,8 @@ export function Shell() {
         </div>
       </nav>
       <footer className="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">
-        MedBridge hackathon demo · Pune, Maharashtra · Sample data only · Not a medical service. Does not diagnose or prescribe.
+        <p>MedBridge hackathon demo · Pune, Maharashtra · Sample data only · Not a medical service. Does not diagnose or prescribe.</p>
+        <p className="mt-2">Admin support: <a className="font-semibold text-med underline" href={`mailto:${ADMIN_CONTACT_EMAIL}`}>{ADMIN_CONTACT_EMAIL}</a></p>
       </footer>
       <Toasts />
       <InstallPrompt />
