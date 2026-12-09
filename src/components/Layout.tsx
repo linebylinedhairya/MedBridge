@@ -1,0 +1,192 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import {
+  Bell, BadgeCheck, CalendarDays, ClipboardList, HandHeart, HeartPulse, House, LogOut, Menu, Search,
+  ShieldCheck, Stethoscope, UserRound, Users, X, Hospital, type LucideIcon,
+} from 'lucide-react'
+import { useStore } from '../lib/store'
+import type { Role } from '../lib/types'
+import { DemoBanner, Toasts } from './ui'
+
+interface NavItem { to: string; label: string; icon: LucideIcon }
+
+const navFor = (role: Role | undefined): NavItem[] => {
+  const pub: NavItem[] = [{ to: '/explore', label: 'Explore', icon: Search }]
+  if (role === 'patient') return [
+    { to: '/patient/dashboard', label: 'Dashboard', icon: House },
+    ...pub,
+    { to: '/appointments', label: 'Appointments', icon: CalendarDays },
+    { to: '/assistance', label: 'Get help', icon: HeartPulse },
+  ]
+  if (role === 'volunteer') return [{ to: '/volunteer/dashboard', label: 'Tasks', icon: HandHeart }, ...pub]
+  if (role === 'doctor') return [
+    { to: '/doctor/dashboard', label: 'Appointments', icon: CalendarDays },
+    { to: '/doctor/verification', label: 'Verification', icon: BadgeCheck },
+  ]
+  return [
+    ...pub,
+    { to: '/assistance', label: 'Get help', icon: HeartPulse },
+    { to: '/volunteer/dashboard', label: 'Volunteer', icon: HandHeart },
+  ]
+}
+
+function useOutside(ref: React.RefObject<HTMLElement | null>, close: () => void) {
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) close() }
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    document.addEventListener('mousedown', h)
+    document.addEventListener('keydown', k)
+    return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k) }
+  }, [ref, close])
+}
+
+function NotificationMenu() {
+  const { notices, me, markNoticesRead } = useStore()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useOutside(ref, () => setOpen(false))
+  const mine = notices.filter((n) => n.userId === me?.id)
+  const unread = mine.filter((n) => !n.read).length
+  return (
+    <div className="relative" ref={ref}>
+      <button onClick={() => { setOpen(!open); if (!open) markNoticesRead() }} aria-label={`Notifications, ${unread} unread`} aria-expanded={open} className="relative rounded-lg p-2 text-navy hover:bg-ice">
+        <Bell size={22} />
+        {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{unread}</span>}
+      </button>
+      {open && (
+        <div className="fade-up absolute right-0 z-40 mt-2 w-80 max-w-[90vw] rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+          <p className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Notifications</p>
+          {mine.length === 0 ? <p className="px-2 py-4 text-sm text-slate-500">You're all caught up.</p> : (
+            <ul className="max-h-72 overflow-auto">
+              {mine.slice(0, 8).map((n) => (
+                <li key={n.id} className="rounded-lg px-2 py-2 text-sm hover:bg-slate-50">
+                  {n.text}<span className="block text-xs text-slate-400">{new Date(n.at).toLocaleString()}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ProfileMenu() {
+  const { me, logout, resetDemo } = useStore()
+  const [open, setOpen] = useState(false)
+  const nav = useNavigate()
+  const ref = useRef<HTMLDivElement>(null)
+  useOutside(ref, () => setOpen(false))
+  if (!me) return null
+  return (
+    <div className="relative" ref={ref}>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Profile menu" className="flex items-center gap-2 rounded-lg p-1.5 pr-2 text-navy hover:bg-ice">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-med text-white"><UserRound size={18} /></span>
+        <span className="hidden max-w-32 truncate text-sm font-semibold md:block">{me.name}</span>
+      </button>
+      {open && (
+        <div className="fade-up absolute right-0 z-40 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+          <div className="border-b border-slate-100 px-2 pb-2">
+            <p className="truncate text-sm font-semibold text-navy">{me.name}</p>
+            <p className="text-xs capitalize text-slate-500">{me.role} account</p>
+          </div>
+          <button onClick={() => { resetDemo(); setOpen(false) }} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">Reset demo data</button>
+          <button onClick={() => { logout(); setOpen(false); nav('/') }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-red-700 hover:bg-red-50"><LogOut size={18} />Sign out</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function Shell() {
+  const { me } = useStore()
+  const [menu, setMenu] = useState(false)
+  const loc = useLocation()
+  useEffect(() => setMenu(false), [loc.pathname])
+  const items = navFor(me?.role)
+  const link = ({ isActive }: { isActive: boolean }) =>
+    `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-ice text-navy' : 'text-slate-600 hover:bg-slate-100 hover:text-navy'}`
+  return (
+    <div className="flex min-h-screen flex-col">
+      <DemoBanner />
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
+          <Link to="/" className="flex items-center gap-2 text-navy">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-navy text-white"><HeartPulse size={22} /></span>
+            <span className="text-lg font-bold">CareBridge</span>
+          </Link>
+          <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Main">
+            {items.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={18} />{i.label}</NavLink>)}
+          </nav>
+          <div className="ml-auto flex items-center gap-1">
+            {me ? (<><NotificationMenu /><ProfileMenu /></>) : (
+              <>
+                <Link to="/login" className="rounded-lg px-3 py-2 text-sm font-semibold text-navy hover:bg-ice">Sign in</Link>
+                <Link to="/register" className="hidden rounded-lg bg-med px-3 py-2 text-sm font-semibold text-white hover:bg-med-dark sm:block">Create account</Link>
+              </>
+            )}
+            <button className="rounded-lg p-2 text-navy hover:bg-ice md:hidden" onClick={() => setMenu(!menu)} aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu}>
+              {menu ? <X size={22} /> : <Menu size={22} />}
+            </button>
+          </div>
+        </div>
+        {menu && (
+          <nav className="fade-up border-t border-slate-100 bg-white px-4 py-2 md:hidden" aria-label="Mobile">
+            {items.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={20} />{i.label}</NavLink>)}
+          </nav>
+        )}
+      </header>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 fade-up" key={loc.pathname}><Outlet /></main>
+      <footer className="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">
+        CareBridge hackathon demo · Pune, Maharashtra · Sample data only · Not a medical service. Does not diagnose or prescribe.
+      </footer>
+      <Toasts />
+    </div>
+  )
+}
+
+const adminNav: NavItem[] = [
+  { to: '/admin/dashboard', label: 'Dashboard', icon: House },
+  { to: '/admin/doctor-verification', label: 'Doctor verification', icon: BadgeCheck },
+  { to: '/admin/users', label: 'Users', icon: Users },
+  { to: '/admin/providers', label: 'Providers', icon: Hospital },
+  { to: '/admin/requests', label: 'Requests', icon: ClipboardList },
+  { to: '/admin/audit-logs', label: 'Audit logs', icon: Stethoscope },
+]
+
+export function AdminShell() {
+  const { logout } = useStore()
+  const nav = useNavigate()
+  const link = ({ isActive }: { isActive: boolean }) =>
+    `flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-white text-navy' : 'text-blue-100 hover:bg-white/10'}`
+  return (
+    <div className="flex min-h-screen flex-col">
+      <DemoBanner />
+      <div className="flex flex-1 flex-col md:flex-row">
+        <aside className="bg-navy p-3 md:w-60 md:p-4">
+          <div className="mb-3 flex items-center gap-2 px-2 text-white md:mb-6">
+            <ShieldCheck size={24} /><span className="font-bold">CareBridge Admin</span>
+            <button onClick={() => { logout(); nav('/admin/login') }} aria-label="Sign out" className="ml-auto rounded-lg p-2 text-blue-100 hover:bg-white/10 md:hidden"><LogOut size={20} /></button>
+          </div>
+          <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Admin">
+            {adminNav.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={18} />{i.label}</NavLink>)}
+          </nav>
+          <button onClick={() => { logout(); nav('/admin/login') }} className="mt-6 hidden w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-100 hover:bg-white/10 md:flex"><LogOut size={18} />Sign out</button>
+        </aside>
+        <main className="min-w-0 flex-1 p-4 sm:p-8 fade-up"><Outlet /></main>
+      </div>
+      <Toasts />
+    </div>
+  )
+}
+
+/** Client-side guard for the demo only. Production must enforce roles with Security Rules + custom claims. */
+export function Protected({ roles, children, admin }: { roles: Role[]; children: ReactNode; admin?: boolean }) {
+  const { me } = useStore()
+  const loc = useLocation()
+  if (!me) return <Navigate to={admin ? '/admin/login' : '/login'} state={{ from: loc.pathname }} replace />
+  if (!roles.includes(me.role)) return <Navigate to={home(me.role)} replace />
+  return <>{children}</>
+}
+
+export const home = (r: Role) => ({ patient: '/patient/dashboard', doctor: '/doctor/dashboard', volunteer: '/volunteer/dashboard', admin: '/admin/dashboard' }[r])

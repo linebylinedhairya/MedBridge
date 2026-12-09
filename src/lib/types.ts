@@ -1,0 +1,123 @@
+export type Role = 'patient' | 'doctor' | 'volunteer' | 'admin'
+export type ProviderKind = 'doctor' | 'hospital' | 'clinic' | 'pharmacy' | 'lab' | 'bloodbank'
+export type Mode = 'online' | 'offline'
+
+export interface User {
+  id: string
+  name: string
+  email: string
+  password: string // DEMO ONLY. Real auth uses Firebase Authentication.
+  role: Role
+  area?: string
+  providerId?: string // linked doctor listing once approved
+}
+
+export interface Provider {
+  id: string
+  kind: ProviderKind
+  name: string
+  specialty?: string
+  area: string
+  modes: Mode[]
+  rating: number
+  experience?: number
+  verified: boolean
+  suspended?: boolean
+  emergency?: boolean
+  about: string
+  slots: string[]
+}
+
+export type ApptStatus = 'Requested' | 'Confirmed' | 'Rescheduled' | 'Cancelled' | 'Completed' | 'No-show'
+export interface Appointment {
+  id: string
+  patientId: string
+  patientName: string
+  providerId: string
+  providerName: string
+  mode: Mode
+  date: string
+  slot: string
+  status: ApptStatus
+  reason: string
+  createdAt: string
+}
+
+export interface Donor {
+  id: string
+  alias: string
+  group: string
+  area: string
+  available: boolean
+  consent: boolean
+}
+
+export type AssistStatus = 'Received' | 'Matching' | 'Assistance arranged' | 'Completed' | 'Cancelled'
+export interface AssistRequest {
+  id: string
+  patientId: string
+  patientName: string
+  type: 'blood' | 'medicine' | 'other'
+  status: AssistStatus
+  area: string
+  urgency: 'Routine' | 'Urgent' | 'Critical'
+  details: string
+  contact: 'In-app message' | 'Phone call via coordinator'
+  // blood
+  group?: string
+  units?: number
+  hospital?: string
+  matches?: string[]
+  // medicine
+  medicine?: string
+  quantity?: string
+  rxNote?: string
+  createdAt: string
+}
+
+export type TaskStatus = 'Available' | 'Assigned' | 'In progress' | 'Completed' | 'Cancelled'
+export type TaskCategory = 'Hospital transport' | 'Medical supplies' | 'Elderly care' | 'Other support'
+export interface Task {
+  id: string
+  patientId: string
+  patientName: string
+  category: TaskCategory
+  area: string
+  details: string
+  status: TaskStatus
+  volunteerId?: string
+  volunteerName?: string
+  progressNote?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type VerifStatus = 'Submitted' | 'Pending review' | 'Under review' | 'Approved' | 'Rejected' | 'Suspended' | 'Correction requested'
+export interface DoctorApplication {
+  id: string
+  userId?: string
+  name: string
+  specialty: string
+  regNo: string
+  area: string
+  experience: number
+  status: VerifStatus
+  adminNote?: string
+  createdAt: string
+}
+
+export interface AuditLog {
+  id: string
+  actor: string
+  action: string
+  target: string
+  at: string
+}
+
+export interface Notice {
+  id: string
+  userId: string
+  text: string
+  at: string
+  read: boolean
+}

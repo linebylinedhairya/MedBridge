@@ -1,0 +1,281 @@
+import { useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Droplet, HandHeart, HeartPulse, Info, Pill, ClipboardList, Users } from 'lucide-react'
+import { useStore } from '../lib/store'
+import { AREAS, BLOOD_GROUPS } from '../lib/data'
+import type { AssistRequest, Task, TaskCategory } from '../lib/types'
+import { Button, Card, Chip, Empty, EmergencyNote, Field, inputCls, Modal, PageHeader, StatusChip, Timeline } from '../components/ui'
+
+type Tab = 'blood' | 'medicine' | 'other' | 'support'
+const tabs: { id: Tab; label: string; icon: typeof Droplet }[] = [
+  { id: 'blood', label: 'Blood', icon: Droplet },
+  { id: 'medicine', label: 'Medicine', icon: Pill },
+  { id: 'other', label: 'Other medical help', icon: HeartPulse },
+  { id: 'support', label: 'Community support', icon: HandHeart },
+]
+const assistSteps = ['Received', 'Matching', 'Assistance arranged', 'Completed']
+const taskSteps = ['Available', 'Assigned', 'In progress', 'Completed']
+
+function AssistTracker({ r }: { r: AssistRequest }) {
+  const { setAssistStatus, toast, donors } = useStore()
+  const [confirm, setConfirm] = useState(false)
+  const cancelled = r.status === 'Cancelled'
+  const steps = cancelled ? ['Received', 'Cancelled'] : assistSteps
+  const cur = cancelled ? 1 : assistSteps.indexOf(r.status)
+  const matches = (r.matches ?? []).map((id) => donors.find((d) => d.id === id)).filter(Boolean)
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="font-bold capitalize text-navy">
+            {r.type === 'blood' ? `Blood request · ${r.group} · ${r.units} unit${r.units === 1 ? '' : 's'}` : r.type === 'medicine' ? `Medicine request · ${r.medicine}` : 'Medical assistance request'}
+          </h3>
+          <p className="text-sm text-slate-600">{r.area}{r.hospital ? ` · ${r.hospital}` : ''} · {r.urgency}</p>
+          <p className="mt-1 text-sm text-slate-500">{r.details}</p>
+        </div>
+        <StatusChip status={r.status} />
+      </div>
+      <div className="mt-4"><Timeline steps={steps} current={cur} failed={cancelled} /></div>
+      {r.type === 'blood' && (
+        <p className="mt-3 text-sm text-slate-600"><Users size={16} className="mr-1 inline" aria-hidden />{matches.length} sample donor match{matches.length === 1 ? '' : 'es'} found by blood group, area, availability and consent. Contact is routed through a coordinator.</p>
+      )}
+      {r.type === 'blood' && <p className="mt-1 text-xs text-slate-500">A matching blood group does not confirm compatibility. A hospital or blood-bank professional must confirm.</p>}
+      {!['Completed', 'Cancelled'].includes(r.status) && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {r.status === 'Assistance arranged' && <Button size="sm" onClick={() => { setAssistStatus(r.id, 'Completed'); toast('success', 'Marked as completed.') }}>Mark completed</Button>}
+          <Button size="sm" variant="danger" onClick={() => setConfirm(true)}>Cancel request</Button>
+        </div>
+      )}
+      <Modal open={confirm} title="Cancel this request?" onClose={() => setConfirm(false)}>
+        <div className="mt-2 flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setConfirm(false)}>Keep it</Button>
+          <Button variant="danger" onClick={() => { setAssistStatus(r.id, 'Cancelled'); setConfirm(false); toast('info', 'Request cancelled.') }}>Cancel request</Button>
+        </div>
+      </Modal>
+    </Card>
+  )
+}
+
+function TaskTracker({ t }: { t: Task }) {
+  const { taskAction, toast } = useStore()
+  const cancelled = t.status === 'Cancelled'
+  const steps = cancelled ? ['Available', 'Cancelled'] : taskSteps
+  const cur = cancelled ? 1 : t.status === 'Completed' ? 4 : taskSteps.indexOf(t.status)
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="font-bold text-navy">{t.category}</h3>
+          <p className="text-sm text-slate-600">{t.area}</p>
+          <p className="mt-1 text-sm text-slate-500">{t.details}</p>
+        </div>
+        <StatusChip status={t.status} />
+      </div>
+      <div className="mt-4"><Timeline steps={steps} current={cur} failed={cancelled} /></div>
+      {t.volunteerName && <p className="mt-3 text-sm text-slate-700">Volunteer: <strong>{t.volunteerName}</strong></p>}
+      {t.progressNote && <p className="mt-1 text-sm text-slate-600">Latest update: {t.progressNote}</p>}
+      {['Available', 'Assigned'].includes(t.status) && (
+        <div className="mt-4"><Button size="sm" variant="danger" onClick={() => { const e = taskAction(t.id, 'cancel'); toast(e ? 'error' : 'info', e ?? 'Request cancelled.') }}>Cancel request</Button></div>
+      )}
+    </Card>
+  )
+}
+
+function useSubmit() {
+  const [busy, setBusy] = useState(false)
+  const run = (fn: () => void) => { if (busy) return; setBusy(true); setTimeout(() => { fn(); setBusy(false) }, 500) }
+  return { busy, run }
+}
+
+function BloodTab() {
+  const { createAssist, assists, me, donors, toast } = useStore()
+  const [f, setF] = useState({ group: '', units: '1', area: me?.area ?? AREAS[0], urgency: 'Urgent', hospital: '', contact: 'In-app message', details: '' })
+  const [er, setEr] = useState<Record<string, string>>({})
+  const [consent, setConsent] = useState(false)
+  const { busy, run } = useSubmit()
+  const [dg, setDg] = useState('')
+  const [da, setDa] = useState('')
+  const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }))
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const x: Record<string, string> = {}
+    if (!f.group) x.group = 'Choose a blood group.'
+    if (!(Number(f.units) >= 1 && Number(f.units) <= 10)) x.units = 'Enter 1 to 10 units.'
+    if (f.hospital.trim().length < 3) x.hospital = 'Enter the hospital or blood bank.'
+    if (f.details.trim().length < 5) x.details = 'Add a short description.'
+    if (!consent) x.consent = 'Please confirm you understand.'
+    setEr(x)
+    if (Object.keys(x).length) return
+    run(() => {
+      const r = createAssist({ type: 'blood', group: f.group, units: Number(f.units), area: f.area, urgency: f.urgency as AssistRequest['urgency'], hospital: f.hospital.trim(), contact: f.contact as AssistRequest['contact'], details: f.details.trim() })
+      toast('success', r.matches && r.matches.length ? `Request received. ${r.matches.length} sample donor match(es) found.` : 'Request received. No sample donor matches yet.')
+      setF((p) => ({ ...p, group: '', hospital: '', details: '' })); setConsent(false)
+    })
+  }
+  const shown = donors.filter((d) => d.consent && (!dg || d.group === dg) && (!da || d.area === da))
+  const mine = assists.filter((r) => r.patientId === me?.id && r.type === 'blood')
+  return (
+    <div className="space-y-8">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <h2 className="mb-4 text-lg font-bold text-navy">Request blood</h2>
+          <form onSubmit={submit} className="space-y-4" noValidate>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Blood group" required error={er.group}><select className={inputCls} value={f.group} onChange={(e) => set('group', e.target.value)}><option value="">Select</option>{BLOOD_GROUPS.map((g) => <option key={g}>{g}</option>)}</select></Field>
+              <Field label="Units" required error={er.units}><input className={inputCls} type="number" min={1} max={10} value={f.units} onChange={(e) => set('units', e.target.value)} /></Field>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Location" required><select className={inputCls} value={f.area} onChange={(e) => set('area', e.target.value)}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></Field>
+              <Field label="Urgency" required><select className={inputCls} value={f.urgency} onChange={(e) => set('urgency', e.target.value)}><option>Routine</option><option>Urgent</option><option>Critical</option></select></Field>
+            </div>
+            <Field label="Hospital / blood bank" required error={er.hospital}><input className={inputCls} value={f.hospital} onChange={(e) => set('hospital', e.target.value)} /></Field>
+            <Field label="Contact preference" required><select className={inputCls} value={f.contact} onChange={(e) => set('contact', e.target.value)}><option>In-app message</option><option>Phone call via coordinator</option></select></Field>
+            <Field label="Details" required error={er.details}><textarea className={inputCls} rows={3} maxLength={300} value={f.details} onChange={(e) => set('details', e.target.value)} /></Field>
+            <label className="flex items-start gap-2 text-sm text-slate-700">
+              <input type="checkbox" className="mt-0.5 h-5 w-5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              I understand matching is by blood group only and that a hospital or blood-bank professional must confirm compatibility.
+            </label>
+            {er.consent && <p role="alert" className="text-xs font-medium text-red-700">{er.consent}</p>}
+            {f.urgency === 'Critical' && <EmergencyNote />}
+            <Button type="submit" loading={busy} className="w-full">Submit blood request</Button>
+          </form>
+        </Card>
+        <Card>
+          <h2 className="mb-1 text-lg font-bold text-navy">Sample donor directory</h2>
+          <p className="mb-3 text-xs text-slate-500">Fictional donors who consented to be listed. No phone numbers or home addresses are shown.</p>
+          <div className="mb-3 grid grid-cols-2 gap-3">
+            <select aria-label="Filter by blood group" className={inputCls} value={dg} onChange={(e) => setDg(e.target.value)}><option value="">All groups</option>{BLOOD_GROUPS.map((g) => <option key={g}>{g}</option>)}</select>
+            <select aria-label="Filter by location" className={inputCls} value={da} onChange={(e) => setDa(e.target.value)}><option value="">All areas</option>{AREAS.map((g) => <option key={g}>{g}</option>)}</select>
+          </div>
+          {shown.length === 0 ? <Empty icon={Droplet} title="No matching donors" text="Try another group or area." /> : (
+            <ul className="divide-y divide-slate-100">
+              {shown.map((d) => (
+                <li key={d.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                  <span><strong className="text-navy">{d.alias}</strong> · {d.area}</span>
+                  <span className="flex items-center gap-2"><Chip tone="red" icon={Droplet}>{d.group}</Chip><Chip tone={d.available ? 'green' : 'grey'}>{d.available ? 'Available' : 'Unavailable'}</Chip></span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+      <Tracker title="My blood requests" items={mine.map((r) => <AssistTracker key={r.id} r={r} />)} />
+    </div>
+  )
+}
+
+function Tracker({ title, items }: { title: string; items: React.ReactNode[] }) {
+  return (
+    <section>
+      <h2 className="mb-3 text-lg font-bold text-navy">{title}</h2>
+      {items.length === 0 ? <Empty icon={ClipboardList} title="Nothing to track yet" text="Submitted requests will appear here with live status." /> : <div className="space-y-4">{items}</div>}
+    </section>
+  )
+}
+
+function MedicineTab({ kind }: { kind: 'medicine' | 'other' }) {
+  const { createAssist, assists, me, toast } = useStore()
+  const [f, setF] = useState({ medicine: '', quantity: '', area: me?.area ?? AREAS[0], urgency: 'Routine', rxNote: '', details: '', contact: 'In-app message' })
+  const [er, setEr] = useState<Record<string, string>>({})
+  const { busy, run } = useSubmit()
+  const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }))
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const x: Record<string, string> = {}
+    if (kind === 'medicine' && f.medicine.trim().length < 2) x.medicine = 'Enter the medicine name.'
+    if (kind === 'medicine' && f.quantity.trim().length < 1) x.quantity = 'Enter a quantity.'
+    if (f.details.trim().length < 5) x.details = 'Add a short description.'
+    setEr(x)
+    if (Object.keys(x).length) return
+    run(() => {
+      createAssist({ type: kind, medicine: kind === 'medicine' ? f.medicine.trim() : undefined, quantity: f.quantity, rxNote: f.rxNote, area: f.area, urgency: f.urgency as AssistRequest['urgency'], contact: f.contact as AssistRequest['contact'], details: f.details.trim() })
+      toast('success', 'Request received. A coordinator will review it.')
+      setF((p) => ({ ...p, medicine: '', quantity: '', rxNote: '', details: '' }))
+    })
+  }
+  const mine = assists.filter((r) => r.patientId === me?.id && r.type === kind)
+  return (
+    <div className="space-y-8">
+      <Card className="max-w-2xl">
+        <h2 className="mb-4 text-lg font-bold text-navy">{kind === 'medicine' ? 'Request medicine' : 'Request other medical assistance'}</h2>
+        {kind === 'medicine' && (
+          <p className="mb-4 flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><Info size={18} className="mt-0.5 shrink-0" />Regulated medicines need a valid prescription and pharmacist checks. Submitting a request does not guarantee supply.</p>
+        )}
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          {kind === 'medicine' && (
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Medicine name" required error={er.medicine}><input className={inputCls} value={f.medicine} onChange={(e) => set('medicine', e.target.value)} /></Field>
+              <Field label="Quantity" required error={er.quantity}><input className={inputCls} value={f.quantity} onChange={(e) => set('quantity', e.target.value)} placeholder="e.g. 2 strips" /></Field>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Location" required><select className={inputCls} value={f.area} onChange={(e) => set('area', e.target.value)}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></Field>
+            <Field label="Urgency" required><select className={inputCls} value={f.urgency} onChange={(e) => set('urgency', e.target.value)}><option>Routine</option><option>Urgent</option><option>Critical</option></select></Field>
+          </div>
+          {kind === 'medicine' && <Field label="Prescription notes" hint="Say whether you have a valid prescription. Do not upload it here in demo mode."><input className={inputCls} value={f.rxNote} onChange={(e) => set('rxNote', e.target.value)} /></Field>}
+          <Field label="Details" required error={er.details}><textarea className={inputCls} rows={3} maxLength={300} value={f.details} onChange={(e) => set('details', e.target.value)} /></Field>
+          {f.urgency === 'Critical' && <EmergencyNote />}
+          <Button type="submit" loading={busy} className="w-full">Submit request</Button>
+        </form>
+      </Card>
+      <Tracker title={kind === 'medicine' ? 'My medicine requests' : 'My medical assistance requests'} items={mine.map((r) => <AssistTracker key={r.id} r={r} />)} />
+    </div>
+  )
+}
+
+function SupportTab() {
+  const { createTask, tasks, me, toast } = useStore()
+  const [f, setF] = useState({ category: 'Hospital transport' as TaskCategory, area: me?.area ?? AREAS[0], details: '' })
+  const [er, setEr] = useState('')
+  const { busy, run } = useSubmit()
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (f.details.trim().length < 10) return setEr('Describe what help you need (at least 10 characters). Do not include medical records.')
+    setEr('')
+    run(() => { createTask({ category: f.category, area: f.area, details: f.details.trim() }); toast('success', 'Request posted. Volunteers can now see it.'); setF((p) => ({ ...p, details: '' })) })
+  }
+  const mine = tasks.filter((t) => t.patientId === me?.id)
+  return (
+    <div className="space-y-8">
+      <Card className="max-w-2xl">
+        <h2 className="mb-4 text-lg font-bold text-navy">Ask for community support</h2>
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Type of help" required><select className={inputCls} value={f.category} onChange={(e) => setF((p) => ({ ...p, category: e.target.value as TaskCategory }))}>{['Hospital transport', 'Medical supplies', 'Elderly care', 'Other support'].map((c) => <option key={c}>{c}</option>)}</select></Field>
+            <Field label="Location" required><select className={inputCls} value={f.area} onChange={(e) => setF((p) => ({ ...p, area: e.target.value }))}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></Field>
+          </div>
+          <Field label="What do you need?" required hint="Volunteers see this text. Keep it practical and avoid private medical details." error={er}>
+            <textarea className={inputCls} rows={3} maxLength={300} value={f.details} onChange={(e) => setF((p) => ({ ...p, details: e.target.value }))} />
+          </Field>
+          <Button type="submit" loading={busy} className="w-full">Post support request</Button>
+        </form>
+      </Card>
+      <Tracker title="My support requests" items={mine.map((t) => <TaskTracker key={t.id} t={t} />)} />
+    </div>
+  )
+}
+
+export default function Assistance({ initialTab }: { initialTab?: Tab }) {
+  const [params, setParams] = useSearchParams()
+  const tab = ((params.get('tab') as Tab | null) ?? initialTab ?? 'blood') as Tab
+  return (
+    <div>
+      <PageHeader title="Get help" subtitle="Request blood, medicine, other medical assistance or practical community support, then track progress." />
+      <div className="mb-6 flex gap-2 overflow-x-auto pb-1" role="tablist">
+        {tabs.map((t) => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setParams({ tab: t.id })}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${tab === t.id ? 'border-med bg-med text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-med'}`}>
+            <t.icon size={18} />{t.label}
+          </button>
+        ))}
+      </div>
+      <div className="fade-up" key={tab}>
+        {tab === 'blood' && <BloodTab />}
+        {tab === 'medicine' && <MedicineTab kind="medicine" />}
+        {tab === 'other' && <MedicineTab kind="other" />}
+        {tab === 'support' && <SupportTab />}
+      </div>
+    </div>
+  )
+}
