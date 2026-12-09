@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { BadgeCheck, ClipboardList, HandHeart, Hospital, Users } from 'lucide-react'
+import { Activity, AlertTriangle, BadgeCheck, CalendarDays, ClipboardList, Droplet, HandHeart, Hospital, Users } from 'lucide-react'
 import { useStore } from '../lib/store'
 import type { AssistStatus, DoctorApplication, VerifStatus } from '../lib/types'
 import { Button, Card, Chip, Empty, inputCls, PageHeader, StatusChip } from '../components/ui'
 
 export function AdminDashboard() {
-  const { applications, users, assists, tasks, appointments, providers } = useStore()
+  const { applications, users, assists, tasks, appointments, providers, donors } = useStore()
   const stats = [
     { icon: BadgeCheck, label: 'Pending doctor applications', n: applications.filter((a) => ['Submitted', 'Pending review', 'Under review'].includes(a.status)).length },
     { icon: Users, label: 'Users', n: users.length },
@@ -13,6 +13,8 @@ export function AdminDashboard() {
     { icon: ClipboardList, label: 'Open medical requests', n: assists.filter((a) => !['Completed', 'Cancelled'].includes(a.status)).length },
     { icon: HandHeart, label: 'Open support tasks', n: tasks.filter((t) => ['Available', 'Assigned', 'In progress'].includes(t.status)).length },
     { icon: ClipboardList, label: 'Appointments', n: appointments.length },
+    { icon: Droplet, label: 'Donor applications pending review', n: donors.filter((d) => d.verificationStatus === 'Pending review').length },
+    { icon: CalendarDays, label: 'Disrupted appointments', n: appointments.filter((a) => a.status === 'Disrupted').length },
   ]
   return (
     <div>
@@ -80,6 +82,55 @@ export function AdminVerification() {
   )
 }
 
+export function AdminDonors() {
+  const { donors, reviewDonor, downloadDonorProof, toast } = useStore()
+  const pending = donors.filter((donor) => donor.verificationStatus === 'Pending review')
+  const reviewed = donors.filter((donor) => donor.verificationStatus !== 'Pending review')
+  const [notes, setNotes] = useState<Record<string, string>>({})
+  const [error, setError] = useState('')
+  const decide = async (donorId: string, status: 'Approved' | 'Rejected') => {
+    const note = notes[donorId]?.trim() ?? ''
+    if (status === 'Rejected' && note.length < 5) { setError('Add a short reason before rejecting an application.'); return }
+    setError('')
+    try { await reviewDonor(donorId, status, note); toast('success', `Donor application ${status.toLowerCase()}.`); setNotes((old) => ({ ...old, [donorId]: '' })) }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not update donor application.') }
+  }
+  const card = (donor: typeof donors[number]) => <Card key={donor.id}>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold text-navy">{donor.alias}</h2><p className="text-sm text-slate-600">{donor.group} · {donor.area} · {donor.submittedAt ? new Date(donor.submittedAt).toLocaleDateString() : 'Sample entry'}</p><p className="mt-2 text-sm text-slate-700"><strong>Blood bank:</strong> {donor.bloodBankName ?? 'Not supplied'}</p><p className="text-sm text-slate-700"><strong>Registration / accreditation:</strong> {donor.bloodBankRegistration ?? 'Sample record'}</p><p className="text-sm text-slate-700"><strong>Verification contact:</strong> {donor.bloodBankPhone ?? 'Not supplied'}</p><div className="mt-2">{donor.proofPath ? <Button size="sm" variant="secondary" onClick={async () => { try { await downloadDonorProof(donor.id); toast('success', 'Donor document downloaded securely.') } catch (e) { toast('error', e instanceof Error ? e.message : 'Could not download document.') } }}>Review uploaded document · {donor.proofFileName}</Button> : donor.proofFileName ? <p className="text-xs text-amber-800">Demo placeholder: {donor.proofFileName}; no real document is stored.</p> : <p className="text-xs text-slate-500">No document attached.</p>}</div>{donor.reviewNote && <p className="mt-2 text-sm text-slate-600">Reviewer note: {donor.reviewNote}</p>}</div><StatusChip status={donor.verificationStatus} /></div>
+    {donor.verificationStatus === 'Pending review' && <div className="mt-4 space-y-2"><input className={inputCls} aria-label={`Reviewer note for ${donor.alias}`} placeholder="Reviewer note (required to reject)" value={notes[donor.id] ?? ''} onChange={(e) => setNotes((old) => ({ ...old, [donor.id]: e.target.value }))} />{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<div className="flex flex-wrap gap-2"><Button size="sm" icon={BadgeCheck} onClick={() => void decide(donor.id, 'Approved')}>Approve donor</Button><Button size="sm" variant="danger" onClick={() => void decide(donor.id, 'Rejected')}>Reject</Button></div></div>}
+  </Card>
+  return <div><PageHeader title="Blood donor verification" subtitle="Review the donor’s proof and supplied blood-bank details before approving a public listing." />
+    <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><strong>Human review required:</strong> verify documents and issuing-centre details through appropriate channels. App approval is not medical eligibility or a substitute for a licensed blood bank’s screening and crossmatch.</div>
+    <h2 className="mb-3 font-bold text-navy">Needs review · {pending.length}</h2>{pending.length ? <div className="space-y-4">{pending.map(card)}</div> : <Empty icon={Droplet} title="No donor applications pending" text="New donor applications will appear here." />}
+    {reviewed.length > 0 && <><h2 className="mb-3 mt-8 font-bold text-navy">Reviewed</h2><div className="space-y-4">{reviewed.map(card)}</div></>}
+  </div>
+}
+
+export function AdminResponse() {
+  const { providers, appointments, assists, volunteers, applications, donors } = useStore()
+  const available = providers.filter((p) => p.kind === 'doctor' && p.verified && !p.suspended && p.available !== false)
+  const disrupted = appointments.filter((a) => a.status === 'Disrupted')
+  const recovered = appointments.filter((a) => a.status === 'Rescheduled' && a.disruptedFromProviderId)
+  const openAssists = assists.filter((a) => !['Completed', 'Cancelled'].includes(a.status))
+  const onCall = volunteers.filter((v) => v.available)
+  const pendingAdmin = donors.filter((d) => d.verificationStatus === 'Pending review').length + applications.filter((a) => ['Submitted', 'Pending review', 'Under review'].includes(a.status)).length
+  const attention = disrupted.length + openAssists.filter((a) => a.urgency === 'Critical').length + pendingAdmin
+  const stats = [
+    { icon: Activity, label: 'Available healthcare professionals', count: available.length },
+    { icon: CalendarDays, label: 'Appointments needing a replacement', count: disrupted.length },
+    { icon: ClipboardList, label: 'Pending medical assistance requests', count: openAssists.length },
+    { icon: HandHeart, label: 'Available volunteers', count: onCall.length },
+  ]
+  return <div><PageHeader title="Wakanda Medical Response System" subtitle="Live operational view for the simulated disruption scenario." />
+    <div className={`mb-5 flex items-start gap-3 rounded-xl border p-4 ${attention ? 'border-red-200 bg-red-50 text-red-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}><AlertTriangle className="mt-0.5 shrink-0" size={20} /><div><strong>{attention ? `${attention} item${attention === 1 ? '' : 's'} need administrative attention` : 'No urgent disruption requires attention'}</strong><p className="mt-1 text-sm">Doctor outages, urgent medical requests and community support are summarized below.</p></div></div>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{stats.map((item) => <Card key={item.label}><item.icon className="text-med" size={22} /><p className="mt-2 text-3xl font-bold text-navy">{item.count}</p><p className="text-sm text-slate-600">{item.label}</p></Card>)}</div>
+    <div className="mt-7 grid gap-6 xl:grid-cols-2"><section><h2 className="mb-3 font-bold text-navy">Available healthcare professionals · {available.length}</h2><Card className="mb-5">{available.length ? <ul className="divide-y divide-slate-100">{available.map((p) => <li key={p.id} className="flex justify-between gap-3 py-2 text-sm"><span className="font-semibold text-navy">{p.name}<span className="block font-normal text-slate-600">{p.specialty ?? 'Healthcare'} · {p.area}</span></span><StatusChip status="Available" /></li>)}</ul> : <p className="text-sm text-slate-600">No verified doctors are available.</p>}</Card><h2 className="mb-3 font-bold text-navy">Disrupted appointments · {disrupted.length}</h2>{disrupted.length ? <div className="space-y-3">{disrupted.map((a) => <Card key={a.id} className="border-red-200"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold text-navy">{a.patientName}</p><p className="text-sm text-slate-600">{a.disruptedFromProviderName ?? a.providerName} · {a.date} at {a.slot}</p></div><StatusChip status={a.status} /></div></Card>)}</div> : <Empty icon={CalendarDays} title="No appointments awaiting replacement" />}
+      <Card className="mt-3 bg-emerald-50"><p className="font-semibold text-emerald-900">Recovered appointments: {recovered.length}</p><p className="text-sm text-emerald-800">Rebooking replaces the disrupted booking; the old slot is released.</p></Card></section>
+      <section><h2 className="mb-3 font-bold text-navy">Pending medical assistance · {openAssists.length}</h2>{openAssists.length ? <div className="space-y-3">{openAssists.map((r) => <Card key={r.id}><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold capitalize text-navy">{r.type} · {r.patientName}</p><p className="text-sm text-slate-600">{r.area} · {r.urgency}</p></div><StatusChip status={r.status} /></div></Card>)}</div> : <Empty icon={ClipboardList} title="No pending medical requests" />}
+      <h2 className="mb-3 mt-6 font-bold text-navy">Available volunteers · {onCall.length}</h2><Card>{onCall.length ? <ul className="divide-y divide-slate-100">{onCall.map((v) => <li key={v.id} className="flex justify-between py-2 text-sm"><span className="font-semibold text-navy">{v.name}</span><span className="text-slate-600">{v.area} · ★ {v.rating.toFixed(1)}</span></li>)}</ul> : <p className="text-sm text-slate-600">No volunteers currently available.</p>}</Card></section></div>
+  </div>
+}
+
 export function AdminUsers() {
   const { users } = useStore()
   return (
@@ -106,7 +157,7 @@ export function AdminProviders() {
           <tbody>{providers.map((p) => (
             <tr key={p.id} className="border-t border-slate-100">
               <td className="p-3 font-semibold text-navy">{p.name}</td><td className="p-3 capitalize">{p.kind}</td><td className="p-3">{p.area}</td>
-              <td className="p-3"><Chip tone={p.suspended ? 'red' : 'green'}>{p.suspended ? 'Suspended' : 'Listed'}</Chip></td>
+              <td className="p-3"><Chip tone={p.suspended ? 'red' : p.kind === 'doctor' && p.available === false ? 'amber' : 'green'}>{p.suspended ? 'Suspended' : p.kind === 'doctor' && p.available === false ? 'Temporarily unavailable' : 'Listed'}</Chip></td>
               <td className="p-3 text-right"><Button size="sm" variant={p.suspended ? 'secondary' : 'danger'} onClick={async () => { try { await setProviderSuspended(p.id, !p.suspended); toast('success', p.suspended ? 'Provider reinstated.' : 'Provider suspended.') } catch { toast('error', 'Could not update provider.') } }}>{p.suspended ? 'Reinstate' : 'Suspend'}</Button></td>
             </tr>
           ))}</tbody>

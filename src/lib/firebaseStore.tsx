@@ -81,10 +81,22 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const fail = (name: string) => (error: unknown) => toast('error', `Could not load ${name}: ${message(error)}`)
     const providersStop = records<Provider>(collection(db, 'providers'), (items) => setState((current) => ({ ...current, providers: items })), fail('providers'))
-    const donorsStop = records<Donor>(collection(db, 'donors'), (items) => setState((current) => ({ ...current, donors: items })), fail('donors'))
     const volunteersStop = records<VolunteerProfile>(collection(db, 'volunteers'), (items) => setState((current) => ({ ...current, volunteers: items })), fail('volunteer profiles'))
-    return () => { providersStop(); donorsStop(); volunteersStop() }
+    return () => { providersStop(); volunteersStop() }
   }, [db, toast])
+
+  useEffect(() => {
+    const donorsQuery = me?.role === 'admin' ? collection(db, 'donorApplications') : query(collection(db, 'donors'), where('verificationStatus', '==', 'Approved'))
+    const donorStop = records<Donor>(donorsQuery, (items) => setState((current) => ({ ...current, donors: items })), (error) => toast('error', `Could not load donors: ${message(error)}`))
+    if (me?.role !== 'patient') return donorStop
+    const ownStop = onSnapshot(doc(db, 'donorApplications', me.id), (snap) => setState((current) => {
+      const publicDonors = current.donors.filter((donor) => donor.ownerUid !== me.id)
+      if (!snap.exists()) return { ...current, donors: publicDonors }
+      const application = { ...snap.data(), id: snap.id } as Donor
+      return { ...current, donors: application.verificationStatus === 'Approved' ? current.donors : [...publicDonors, application] }
+    }), (error) => toast('error', `Could not load your donor application: ${message(error)}`))
+    return () => { donorStop(); ownStop() }
+  }, [db, me, toast])
 
   useEffect(() => {
     if (!authUid) return
@@ -133,7 +145,7 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
 
   const myApplication = me ? state.applications.find((app) => app.userId === me.id) ?? null : null
   const matchDonors = useCallback((group: string, area: string) => state.donors
-    .filter((donor) => donor.group === group && donor.available && donor.consent)
+    .filter((donor) => donor.group === group && donor.available && donor.consent && donor.verificationStatus === 'Approved')
     .sort((a, b) => Number(b.area === area) - Number(a.area === area)), [state.donors])
 
   const store: Store = {
@@ -202,7 +214,7 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
     bookAppointment: async (values) => {
       if (!me || me.role !== 'patient') return 'Sign in as a patient to book.'
       const provider = state.providers.find((item) => item.id === values.providerId)
-      if (!provider || !provider.verified || provider.suspended) return 'This provider is not available for booking.'
+      if (!provider || !provider.verified || provider.suspended || provider.available === false) return 'This provider is not available for booking.'
       const id = `${values.providerId}_${values.date}_${values.slot.replace(':', '-')}`
       try {
         await runTransaction(db, async (tx) => {
@@ -295,19 +307,73 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
     registerDonor: async (values) => {
       if (!me || me.role !== 'patient') throw new Error('Sign in as a patient before registering as a donor.')
       if (state.donors.some((donor) => donor.ownerUid === me.id)) throw new Error('You are already registered as a donor.')
+      if (values.proofFile.size > 10 * 1024 * 1024 || !['application/pdf', 'image/jpeg', 'image/png'].includes(values.proofFile.type)) throw new Error('Upload a PDF, JPG or PNG smaller than 10 MB.')
       const id = me.id
-      const donor: Donor = { id, ownerUid: me.id, alias: 'Community donor', group: values.group, area: values.area, available: true, consent: true }
-      await setDoc(doc(db, 'donors', id), donor)
+      const proofPath = `donor-proof/${me.id}/${crypto.randomUUID()}-${values.proofFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
+      await uploadBytes(storageRef(storage, proofPath), values.proofFile, { contentType: values.proofFile.type })
+      const donor: Donor = { id, ownerUid: me.id, alias: 'Community donor', group: values.group, area: values.area, available: false, consent: true, verificationStatus: 'Pending review', bloodBankName: values.bloodBankName.trim(), bloodBankRegistration: values.bloodBankRegistration.trim(), bloodBankPhone: values.bloodBankPhone.trim(), proofPath, proofFileName: values.proofFile.name, submittedAt: nowIso() }
+      await setDoc(doc(db, 'donorApplications', id), donor)
+    },
+    reviewDonor: async (id, status, note) => {
+      if (me?.role !== 'admin') throw new Error('Only an admin can review donor applications.')
+      const donor = state.donors.find((item) => item.id === id)
+      if (!donor) throw new Error('Donor application not found.')
+      const batch = writeBatch(db)
+      batch.update(doc(db, 'donorApplications', id), { verificationStatus: status, available: status === 'Approved', reviewNote: note })
+      if (status === 'Approved') batch.set(doc(db, 'donors', id), { id, ownerUid: donor.ownerUid, alias: donor.alias, group: donor.group, area: donor.area, available: true, consent: donor.consent, verificationStatus: 'Approved' })
+      else batch.delete(doc(db, 'donors', id))
+      const log: AuditLog = { id: uid('log'), actor: me.name, action: `Blood donor ${status.toLowerCase()}`, target: `${donor.alias} (${id})`, at: nowIso() }
+      batch.set(doc(db, 'auditLogs', log.id), log)
+      await batch.commit()
+    },
+    downloadDonorProof: async (donorId) => {
+      if (me?.role !== 'admin') throw new Error('Only admins can view donor proof documents.')
+      const donor = state.donors.find((item) => item.id === donorId)
+      if (!donor?.proofPath || !donor.proofFileName) throw new Error('This sample application has no uploaded document.')
+      const bytes = await getBytes(storageRef(storage, donor.proofPath), 10 * 1024 * 1024)
+      const ext = donor.proofFileName.toLowerCase().split('.').pop()
+      const mime = ext === 'pdf' ? 'application/pdf' : ext === 'png' ? 'image/png' : 'image/jpeg'
+      const url = URL.createObjectURL(new Blob([bytes], { type: mime }))
+      const link = document.createElement('a'); link.href = url; link.download = donor.proofFileName; link.click(); URL.revokeObjectURL(url)
     },
     setDonorAvailability: async (available) => {
       if (!me) throw new Error('Sign in before changing donor availability.')
       const donor = state.donors.find((item) => item.ownerUid === me.id)
       if (!donor) throw new Error('Register as a donor first.')
+      if (donor.verificationStatus !== 'Approved') throw new Error('Donor availability can be changed after admin approval.')
       await updateDoc(doc(db, 'donors', donor.id), { available })
     },
     setDoctorAvailability: async (slots, availableDays) => {
       if (!me?.providerId || me.role !== 'doctor') throw new Error('A verified doctor profile is required to edit availability.')
       await updateDoc(doc(db, 'providers', me.providerId), { slots, availableDays })
+    },
+    setDoctorOnline: async (available) => {
+      if (!me?.providerId || me.role !== 'doctor') throw new Error('A verified doctor profile is required.')
+      const providerRef = doc(db, 'providers', me.providerId)
+      const active = state.appointments.filter((a) => a.providerId === me.providerId && a.date >= new Date().toISOString().slice(0, 10) && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status))
+      const batch = writeBatch(db)
+      batch.update(providerRef, { available })
+      if (!available) active.forEach((a) => batch.update(doc(db, 'appointments', a.id), { status: 'Disrupted', disruptedFromProviderId: a.providerId, disruptedFromProviderName: a.providerName }))
+      await batch.commit()
+      return available ? 0 : active.length
+    },
+    rescheduleAppointment: async (id, providerId, date, slot) => {
+      if (!me || me.role !== 'patient') throw new Error('Sign in as a patient to reschedule.')
+      const current = state.appointments.find((a) => a.id === id && a.patientId === me.id)
+      const provider = state.providers.find((p) => p.id === providerId && p.kind === 'doctor' && p.verified && !p.suspended && p.available !== false)
+      if (!current || current.status !== 'Disrupted') throw new Error('This appointment is no longer awaiting a replacement.')
+      if (!provider || !provider.slots.includes(slot)) throw new Error('Choose an available verified doctor and one of their slots.')
+      const newId = `${providerId}_${date}_${slot.replace(':', '-')}`
+      if (newId === id) throw new Error('Choose a different doctor or time slot.')
+      if (provider.availableDays && !provider.availableDays.includes(new Date(`${date}T12:00:00`).getDay())) throw new Error('That doctor is not available on the selected weekday.')
+      await runTransaction(db, async (tx) => {
+        const oldRef = doc(db, 'appointments', id); const newRef = doc(db, 'appointments', newId)
+        const [oldSnap, newSnap] = await Promise.all([tx.get(oldRef), tx.get(newRef)])
+        if (!oldSnap.exists() || oldSnap.data().patientId !== me.id || oldSnap.data().status !== 'Disrupted') throw new Error('This appointment has already changed.')
+        if (newSnap.exists()) throw new Error('That slot was just taken. Choose another.')
+        tx.delete(oldRef)
+        tx.set(newRef, { ...oldSnap.data(), id: newId, providerId, providerName: provider.name, date, slot, status: 'Rescheduled' })
+      })
     },
     submitRating: async (values) => {
       if (!me || me.role !== 'patient') throw new Error('Sign in as a patient to leave a rating.')

@@ -41,16 +41,17 @@ export const seedUsers: User[] = [
 ]
 
 export const seedDonors: Donor[] = [
-  { id: 'dn1', alias: 'Donor #1042', group: 'O+', area: 'Kothrud', available: true, consent: true },
-  { id: 'dn2', alias: 'Donor #1043', group: 'O+', area: 'Baner', available: true, consent: true },
-  { id: 'dn3', alias: 'Donor #1044', group: 'A+', area: 'Hadapsar', available: true, consent: true },
-  { id: 'dn4', alias: 'Donor #1045', group: 'B+', area: 'Wakad', available: false, consent: true },
-  { id: 'dn5', alias: 'Donor #1046', group: 'AB+', area: 'Camp', available: true, consent: true },
-  { id: 'dn6', alias: 'Donor #1047', group: 'O-', area: 'Viman Nagar', available: true, consent: true },
-  { id: 'dn7', alias: 'Donor #1048', group: 'A-', area: 'Shivajinagar', available: true, consent: false },
-  { id: 'dn8', alias: 'Donor #1049', group: 'B-', area: 'Hinjewadi', available: true, consent: true },
-  { id: 'dn9', alias: 'Donor #1050', group: 'A+', area: 'Kothrud', available: true, consent: true },
-  { id: 'dn10', alias: 'Donor #1051', group: 'B+', area: 'Baner', available: true, consent: true },
+  { id: 'dn1', alias: 'Donor #1042', group: 'O+', area: 'Kothrud', available: true, consent: true, verificationStatus: 'Approved', bloodBankName: 'Sample Community Blood Bank' },
+  { id: 'dn2', alias: 'Donor #1043', group: 'O+', area: 'Baner', available: true, consent: true, verificationStatus: 'Approved', bloodBankName: 'Sample Community Blood Bank' },
+  { id: 'dn3', alias: 'Donor #1044', group: 'A+', area: 'Hadapsar', available: true, consent: true, verificationStatus: 'Approved', bloodBankName: 'Sample Community Blood Bank' },
+  { id: 'dn4', alias: 'Donor #1045', group: 'B+', area: 'Wakad', available: false, consent: true, verificationStatus: 'Approved', bloodBankName: 'Sample Community Blood Bank' },
+  { id: 'dn5', alias: 'Donor #1046', group: 'AB+', area: 'Camp', available: true, consent: true, verificationStatus: 'Approved', bloodBankName: 'Sample Community Blood Bank' },
+  { id: 'dn6', alias: 'Donor #1047', group: 'O-', area: 'Viman Nagar', available: true, consent: true, verificationStatus: 'Approved', bloodBankName: 'Sample Community Blood Bank' },
+  { id: 'dn7', alias: 'Donor #1048', group: 'A-', area: 'Shivajinagar', available: true, consent: false, verificationStatus: 'Approved', bloodBankName: 'Sample Community Blood Bank' },
+  { id: 'dn8', alias: 'Donor #1049', group: 'B-', area: 'Hinjewadi', available: true, consent: true, verificationStatus: 'Approved', bloodBankName: 'Sample Community Blood Bank' },
+  { id: 'dn9', alias: 'Donor #1050', group: 'A+', area: 'Kothrud', available: true, consent: true, verificationStatus: 'Approved', bloodBankName: 'Sample Community Blood Bank' },
+  { id: 'dn10', alias: 'Donor #1051', group: 'B+', area: 'Baner', available: true, consent: true, verificationStatus: 'Approved', bloodBankName: 'Sample Community Blood Bank' },
+  { id: 'dn-pending', alias: 'Sample applicant #1052', group: 'A-', area: 'Baner', available: false, consent: true, ownerUid: 'sample-pending-donor', verificationStatus: 'Pending review', bloodBankName: 'Sample City Blood Centre', bloodBankRegistration: 'DEMO-BB-1042', bloodBankPhone: '+91 90000 00000', proofFileName: 'sample-blood-group-certificate.pdf', submittedAt: new Date().toISOString() },
 ]
 
 const now = () => new Date().toISOString()
@@ -60,7 +61,10 @@ export const seedAppointments: Appointment[] = [
   { id: 'a1', patientId: 'u-patient', patientName: 'Priya Sharma (Demo)', providerId: 'd1', providerName: 'Dr. Asha Verma (Sample)', mode: 'online', date: day(1), slot: '10:00', status: 'Requested', reason: 'Follow-up consultation', createdAt: now() },
 ]
 
-export const seedAssist: AssistRequest[] = []
+export const seedAssist: AssistRequest[] = [
+  { id: 'r-blood-1', patientId: 'u-patient', patientName: 'Priya Sharma (Demo)', type: 'blood', status: 'Matching', area: 'Kothrud', urgency: 'Urgent', details: 'Sample blood request for response dashboard.', contact: 'In-app message', group: 'O+', units: 1, hospital: 'Sample City General Hospital', matches: ['dn1', 'dn2'], createdAt: now() },
+  { id: 'r-med-1', patientId: 'x-sample', patientName: 'Sample Patient B', type: 'medicine', status: 'Received', area: 'Baner', urgency: 'Routine', details: 'Sample request for prescribed medicine pickup.', contact: 'In-app message', medicine: 'Prescribed medicine (sample)', quantity: '1 pack', createdAt: now() },
+]
 
 export const seedTasks: Task[] = [
   { id: 't1', patientId: 'u-patient', patientName: 'Priya Sharma (Demo)', category: 'Hospital transport', area: 'Kothrud', details: 'Need a ride to a hospital check-up and back. Can walk with support.', status: 'Available', createdAt: now(), updatedAt: now() },

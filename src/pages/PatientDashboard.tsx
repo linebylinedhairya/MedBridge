@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { CalendarDays, ClipboardList, Droplet, HandHeart, HeartPulse, Pill, Search } from 'lucide-react'
+import { AlertTriangle, CalendarDays, ClipboardList, Droplet, HandHeart, HeartPulse, Pill, Search } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { Card, EmergencyNote, PageHeader, StatusChip } from '../components/ui'
 
@@ -8,6 +8,7 @@ export default function PatientDashboard() {
   const a = appointments.filter((x) => x.patientId === me?.id)
   const r = assists.filter((x) => x.patientId === me?.id)
   const t = tasks.filter((x) => x.patientId === me?.id)
+  const disrupted = a.filter((x) => x.status === 'Disrupted')
   const stats = [
     { icon: CalendarDays, label: 'Upcoming appointments', n: a.filter((x) => ['Requested', 'Confirmed', 'Rescheduled'].includes(x.status)).length },
     { icon: ClipboardList, label: 'Active medical requests', n: r.filter((x) => !['Completed', 'Cancelled'].includes(x.status)).length },
@@ -22,6 +23,7 @@ export default function PatientDashboard() {
   return (
     <div className="space-y-8">
       <PageHeader title={`Hello, ${me?.name.split(' ')[0]}`} subtitle="Your appointments, requests and support tasks at a glance." />
+      {disrupted.length > 0 && <Link to="/appointments" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-900"><AlertTriangle className="mt-0.5 shrink-0" size={20} /><span><strong>{disrupted.length} appointment{disrupted.length === 1 ? '' : 's'} need a replacement.</strong><span className="block text-sm">A doctor is unavailable. Review the change and choose another available provider or slot.</span></span></Link>}
       <div className="grid gap-4 sm:grid-cols-3">
         {stats.map((s) => (
           <Card key={s.label}>

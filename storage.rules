@@ -17,5 +17,11 @@ service firebase.storage {
       allow get: if admin();
       allow list, update, delete: if false;
     }
+    match /donor-proof/{uid}/{fileName} {
+      allow create: if doctorOwner(uid) && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('application/pdf|image/jpeg|image/png');
+      allow get: if admin();
+      allow list, update, delete: if false;
+    }
   }
 }

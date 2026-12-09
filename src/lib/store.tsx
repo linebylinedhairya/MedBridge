@@ -27,7 +27,7 @@ export interface DB {
   sessionId: string | null
 }
 
-const KEY = 'carebridge-demo-v1'
+const KEY = 'carebridge-demo-v2'
 const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 9)}`
 const nowIso = () => new Date().toISOString()
 
@@ -75,8 +75,12 @@ export interface Store extends DB {
   setProviderSuspended: (id: string, suspended: boolean) => MaybePromise<void>
   markNoticesRead: () => MaybePromise<void>
   matchDonors: (group: string, area: string) => Donor[]
-  registerDonor: (v: { group: string; area: string }) => MaybePromise<void>
+  registerDonor: (v: { group: string; area: string; bloodBankName: string; bloodBankRegistration: string; bloodBankPhone: string; proofFile: File }) => MaybePromise<void>
+  reviewDonor: (id: string, status: Donor['verificationStatus'], note: string) => MaybePromise<void>
+  downloadDonorProof: (donorId: string) => Promise<void>
   setDonorAvailability: (available: boolean) => MaybePromise<void>
+  setDoctorOnline: (available: boolean) => Promise<number>
+  rescheduleAppointment: (id: string, providerId: string, date: string, slot: string) => Promise<void>
   setDoctorAvailability: (slots: string[], availableDays: number[]) => MaybePromise<void>
   submitRating: (v: { targetType: 'doctor'; appointmentId: string; rating: number; comment: string } | { targetType: 'volunteer'; taskId: string; rating: number; comment: string }) => MaybePromise<void>
   downloadLicense: (applicationId: string) => Promise<void>
@@ -106,7 +110,7 @@ export function DemoStoreProvider({ children, firebaseAvailable = false }: { chi
 
   const matchDonors = useCallback((group: string, area: string) => {
     return db.donors
-      .filter((d) => d.group === group && d.available && d.consent)
+      .filter((d) => d.group === group && d.available && d.consent && d.verificationStatus === 'Approved')
       .sort((a, b) => Number(b.area === area) - Number(a.area === area))
   }, [db.donors])
 
@@ -157,7 +161,7 @@ export function DemoStoreProvider({ children, firebaseAvailable = false }: { chi
     bookAppointment: (v) => {
       if (!me) return 'Please sign in first.'
       const p = db.providers.find((x) => x.id === v.providerId)
-      if (!p || !p.verified || p.suspended) return 'This provider is not available for booking.'
+      if (!p || !p.verified || p.suspended || p.available === false) return 'This provider is not available for booking.'
       const taken = db.appointments.some((a) => a.providerId === v.providerId && a.date === v.date && a.slot === v.slot && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status))
       if (taken) return 'That slot was just taken. Please choose another.'
       const appt: Appointment = {
@@ -274,15 +278,36 @@ export function DemoStoreProvider({ children, firebaseAvailable = false }: { chi
     registerDonor: (values) => {
       if (!me) throw new Error('Sign in before registering as a donor.')
       if (db.donors.some((donor) => donor.ownerUid === me.id)) throw new Error('You are already registered as a donor.')
-      setDb((d) => ({ ...d, donors: [{ id: uid('donor'), ownerUid: me.id, alias: 'Community donor', group: values.group, area: values.area, available: true, consent: true }, ...d.donors] }))
+      const donor: Donor = { id: uid('donor'), ownerUid: me.id, alias: 'Community donor', group: values.group, area: values.area, available: false, consent: true, verificationStatus: 'Pending review', bloodBankName: values.bloodBankName, bloodBankRegistration: values.bloodBankRegistration, bloodBankPhone: values.bloodBankPhone, proofFileName: values.proofFile.name, submittedAt: nowIso() }
+      setDb((d) => ({ ...d, donors: [donor, ...d.donors], audit: [{ id: uid('log'), actor: me.name, action: 'Blood donor verification submitted', target: donor.id, at: nowIso() }, ...d.audit] }))
     },
+    reviewDonor: (id, status, note) => {
+      if (me?.role !== 'admin') throw new Error('Only an admin can review donor applications.')
+      setDb((d) => ({ ...d, donors: d.donors.map((donor) => donor.id === id ? { ...donor, verificationStatus: status, available: status === 'Approved', reviewNote: note } : donor), audit: [{ id: uid('log'), actor: me.name, action: `Blood donor ${status.toLowerCase()}`, target: id, at: nowIso() }, ...d.audit] }))
+    },
+    downloadDonorProof: async (donorId) => { const donor = db.donors.find((item) => item.id === donorId); if (!donor?.proofFileName) throw new Error('No sample proof document is attached.') },
     setDonorAvailability: (available) => {
       if (!me) throw new Error('Sign in before changing donor availability.')
-      setDb((d) => ({ ...d, donors: d.donors.map((donor) => donor.ownerUid === me.id ? { ...donor, available } : donor) }))
+      setDb((d) => ({ ...d, donors: d.donors.map((donor) => donor.ownerUid === me.id && donor.verificationStatus === 'Approved' ? { ...donor, available } : donor) }))
     },
     setDoctorAvailability: (slots, availableDays) => {
       if (!me?.providerId) throw new Error('A verified doctor profile is required to edit availability.')
       setDb((d) => ({ ...d, providers: d.providers.map((provider) => provider.id === me.providerId ? { ...provider, slots, availableDays } : provider) }))
+    },
+    setDoctorOnline: async (available) => {
+      if (!me?.providerId || me.role !== 'doctor') throw new Error('A verified doctor profile is required.')
+      const affected = db.appointments.filter((a) => a.providerId === me.providerId && a.date >= new Date().toISOString().slice(0, 10) && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status))
+      setDb((d) => ({ ...d, providers: d.providers.map((p) => p.id === me.providerId ? { ...p, available } : p), appointments: d.appointments.map((a) => affected.some((x) => x.id === a.id) && !available ? { ...a, status: 'Disrupted', disruptedFromProviderId: a.providerId, disruptedFromProviderName: a.providerName } : a), notices: !available ? [...affected.map((a) => ({ id: uid('n'), userId: a.patientId, text: `Your appointment with ${a.providerName} is disrupted because the doctor is unavailable. Please choose another provider or slot.`, at: nowIso(), read: false })), ...d.notices] : d.notices }))
+      return available ? 0 : affected.length
+    },
+    rescheduleAppointment: async (id, providerId, date, slot) => {
+      if (!me || me.role !== 'patient') throw new Error('Sign in as a patient to reschedule.')
+      const appointment = db.appointments.find((a) => a.id === id && a.patientId === me.id)
+      const provider = db.providers.find((p) => p.id === providerId && p.kind === 'doctor' && p.verified && !p.suspended && p.available !== false)
+      if (!appointment || appointment.status !== 'Disrupted') throw new Error('This appointment is no longer awaiting a replacement.')
+      if (!provider) throw new Error('Choose an available verified doctor.')
+      if (db.appointments.some((a) => a.id !== id && a.providerId === providerId && a.date === date && a.slot === slot && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status))) throw new Error('That slot was just taken. Choose another.')
+      setDb((d) => ({ ...d, appointments: d.appointments.map((a) => a.id === id ? { ...a, providerId, providerName: provider.name, date, slot, status: 'Rescheduled' } : a), notices: [{ id: uid('n'), userId: me.id, text: `Your replacement appointment is confirmed with ${provider.name} on ${date} at ${slot}.`, at: nowIso(), read: false }, ...d.notices] }))
     },
     submitRating: (values) => {
       if (!me || me.role !== 'patient') throw new Error('Sign in as a patient to leave a rating.')

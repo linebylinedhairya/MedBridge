@@ -45,16 +45,29 @@ service cloud.firestore {
     match /providers/{id} {
       allow read: if true;
       allow update: if admin() || (signedIn() && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slots', 'availableDays']));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slots', 'availableDays', 'available']));
       allow create, delete: if admin();
     }
     match /donors/{id} {
-      allow read: if true;
-      allow create: if patient() && id == request.auth.uid && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.consent == true;
+      allow read: if admin() || (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || resource.data.verificationStatus == 'Approved';
+      allow create: if admin();
       allow update: if admin() || (signedIn() && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['group', 'area', 'available', 'consent', 'alias']));
+        && resource.data.verificationStatus == 'Approved'
+        && request.resource.data.verificationStatus == 'Approved'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['available']));
       allow delete: if admin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+    }
+    match /donorApplications/{uid} {
+      allow get: if admin() || own(uid);
+      allow list: if admin();
+      allow create: if patient() && own(uid) && request.resource.data.ownerUid == uid
+        && request.resource.data.consent == true && request.resource.data.verificationStatus == 'Pending review'
+        && request.resource.data.available == false && request.resource.data.group is string
+        && request.resource.data.area is string && request.resource.data.bloodBankName is string
+        && request.resource.data.bloodBankRegistration is string && request.resource.data.bloodBankPhone is string
+        && request.resource.data.proofPath is string;
+      allow update, delete: if admin();
     }
     match /volunteers/{uid} {
       allow read: if true;
@@ -84,15 +97,18 @@ service cloud.firestore {
         (resource.data.patientId == request.auth.uid ||
          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.providerId == resource.data.providerId));
       allow create: if patient() && request.resource.data.patientId == request.auth.uid
-        && request.resource.data.status == 'Requested'
+        && request.resource.data.status in ['Requested', 'Rescheduled']
         && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.verified == true
-        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.suspended != true;
+        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.suspended != true
+        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.available != false;
       allow update: if admin() || (signedIn() &&
         ((resource.data.patientId == request.auth.uid && request.resource.data.status == 'Cancelled'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])) ||
+         (resource.data.patientId == request.auth.uid && resource.data.status == 'Disrupted'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'Cancelled') ||
          (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.providerId == resource.data.providerId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'date', 'slot']))));
-      allow delete: if admin();
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'date', 'slot', 'disruptedFromProviderId', 'disruptedFromProviderName']))));
+      allow delete: if admin() || (signedIn() && resource.data.patientId == request.auth.uid && resource.data.status == 'Disrupted');
     }
 
     match /assists/{id} {

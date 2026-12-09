@@ -52,7 +52,7 @@ export function Chip({ tone = 'grey', children, icon: Icon }: { tone?: keyof typ
 
 export function statusTone(s: string): keyof typeof chipColors {
   if (['Confirmed', 'Completed', 'Approved', 'Assistance arranged'].includes(s)) return 'green'
-  if (['Cancelled', 'Rejected', 'Suspended', 'No-show', 'Critical'].includes(s)) return 'red'
+  if (['Cancelled', 'Rejected', 'Suspended', 'No-show', 'Critical', 'Disrupted'].includes(s)) return 'red'
   if (['Requested', 'Pending review', 'Submitted', 'Received', 'Available', 'Urgent', 'Correction requested'].includes(s)) return 'amber'
   return 'blue'
 }
