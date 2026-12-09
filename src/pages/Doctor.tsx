@@ -59,6 +59,7 @@ export function DoctorDashboard() {
       <div>
         <PageHeader title="Appointment requests" />
         <DoctorPhotoCard photoURL={provider?.photoURL ?? me?.photoURL} name={provider?.name ?? me?.name ?? 'Doctor'} />
+        <Card className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-navy">Private patient chats</h2><p className="mt-1 text-sm text-slate-600">Open conversations started by patients.</p></div><Link to="/messages"><Button variant="secondary">Open patient chats</Button></Link></Card>
         <Empty icon={Hourglass} title={status === 'Suspended' || provider?.suspended ? 'Your listing is suspended' : 'Your account is not verified yet'}
           text="Only approved doctors appear in the directory and receive booking requests. Check your verification status."
           action={<Link to="/doctor/verification"><Button>View verification status</Button></Link>} />
@@ -80,6 +81,7 @@ export function DoctorDashboard() {
     <div>
       <PageHeader title="Appointment requests" subtitle="Updates here are shown to the patient immediately." action={<span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800"><BadgeCheck size={18} />Verified</span>} />
       <DoctorPhotoCard photoURL={provider?.photoURL ?? me?.photoURL} name={provider?.name ?? me?.name ?? 'Doctor'} />
+      <Card className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-navy">Private patient chats</h2><p className="mt-1 text-sm text-slate-600">Reply to patients who started a private conversation with you.</p></div><Link to="/messages"><Button variant="secondary">Open patient chats</Button></Link></Card>
       <Card className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-navy">Clinic availability</h2><p className="mt-1 text-sm text-slate-600">{provider?.available === false ? 'Patients cannot book while you are marked unavailable.' : 'Mark yourself unavailable if you cannot attend. Affected patients will see the disruption and can rebook.'}</p></div><Button variant={provider?.available === false ? 'secondary' : 'danger'} onClick={async () => { try { const count = await setDoctorOnline(provider?.available === false); toast('success', provider?.available === false ? 'You are marked available for new bookings.' : `You are unavailable. ${count} active appointment${count === 1 ? '' : 's'} marked disrupted.`) } catch (e) { toast('error', e instanceof Error ? e.message : 'Could not update availability.') } }}>{provider?.available === false ? 'Mark available' : `Mark unavailable${affectedCount ? ` · ${affectedCount} affected` : ''}`}</Button></div>
       </Card>

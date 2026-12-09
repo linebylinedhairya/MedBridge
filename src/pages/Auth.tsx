@@ -14,14 +14,34 @@ const demo = [
 ]
 
 function useLogin(portal: 'general' | 'admin') {
-  const { login } = useStore()
+  const { login, mode, sendPasswordReset } = useStore()
   const nav = useNavigate()
   const loc = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const { mode } = useStore()
+  const [resetBusy, setResetBusy] = useState(false)
+  const [resetError, setResetError] = useState('')
+  const [resetMessage, setResetMessage] = useState('')
+  const sendReset = async () => {
+    setResetError('')
+    setResetMessage('')
+    if (mode === 'demo') return setResetMessage('Demo accounts use the password shown in the demo account list; they do not use email resets.')
+    const address = email.trim()
+    if (!/^\S+@\S+\.\S+$/.test(address)) return setResetError('Enter your account email above first.')
+    setResetBusy(true)
+    try {
+      await sendPasswordReset(address)
+      setResetMessage('If an account uses that email, Firebase will send a password-reset link. Check the inbox and spam folder.')
+    } catch (err) {
+      const code = typeof err === 'object' && err && 'code' in err ? String(err.code) : ''
+      if (code === 'auth/user-not-found') setResetMessage('If an account uses that email, Firebase will send a password-reset link. Check the inbox and spam folder.')
+      else setResetError('Could not send the reset email. Please try again later.')
+    } finally {
+      setResetBusy(false)
+    }
+  }
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
@@ -35,7 +55,7 @@ function useLogin(portal: 'general' | 'admin') {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not sign in.') }
     finally { setBusy(false) }
   }
-  return { email, setEmail, password, setPassword, error, busy, submit, mode }
+  return { email, setEmail, password, setPassword, error, busy, submit, mode, resetBusy, resetError, resetMessage, sendReset }
 }
 
 export function Login() {
@@ -49,6 +69,9 @@ export function Login() {
         <form onSubmit={f.submit} className="space-y-4" noValidate>
           <Field label="Email" required><input className={inputCls} type="email" autoComplete="email" value={f.email} onChange={(e) => f.setEmail(e.target.value)} required /></Field>
           <Field label="Password" required><input className={inputCls} type="password" autoComplete="current-password" value={f.password} onChange={(e) => f.setPassword(e.target.value)} required /></Field>
+          <div className="-mt-2 flex justify-end"><button type="button" className="text-sm font-semibold text-med underline" disabled={f.resetBusy} onClick={() => void f.sendReset()}>{f.resetBusy ? 'Sending reset link…' : 'Forgot password?'}</button></div>
+          {f.resetError && <p role="alert" className="text-sm font-medium text-red-700">{f.resetError}</p>}
+          {f.resetMessage && <p role="status" className="text-sm text-slate-600">{f.resetMessage}</p>}
           {f.error && <p role="alert" className="text-sm font-medium text-red-700">{f.error}</p>}
           <Button type="submit" className="w-full" loading={f.busy}>Sign in</Button>
         </form>
@@ -83,8 +106,11 @@ export function AdminLogin() {
       </div>
       <Card>
         <form onSubmit={f.submit} className="space-y-4" noValidate>
-          <Field label="Admin email" required><input className={inputCls} type="email" value={f.email} onChange={(e) => f.setEmail(e.target.value)} required /></Field>
+          <Field label="Admin email" required><input className={inputCls} type="email" autoComplete="email" value={f.email} onChange={(e) => f.setEmail(e.target.value)} required /></Field>
           <Field label="Password" required><input className={inputCls} type="password" value={f.password} onChange={(e) => f.setPassword(e.target.value)} required /></Field>
+          <div className="-mt-2 flex justify-end"><button type="button" className="text-sm font-semibold text-med underline" disabled={f.resetBusy} onClick={() => void f.sendReset()}>{f.resetBusy ? 'Sending reset link…' : 'Forgot password?'}</button></div>
+          {f.resetError && <p role="alert" className="text-sm font-medium text-red-700">{f.resetError}</p>}
+          {f.resetMessage && <p role="status" className="text-sm text-slate-600">{f.resetMessage}</p>}
           {f.error && <p role="alert" className="text-sm font-medium text-red-700">{f.error}</p>}
           <Button type="submit" className="w-full" loading={f.busy}>{t('Sign in as admin')}</Button>
         </form>

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type {
-  Appointment, ApptStatus, AssistRequest, AssistStatus, AuditLog, DoctorApplication, DoctorComplaint, DoctorComplaintStatus, Donor, Notice,
+  Appointment, ApptStatus, AssistRequest, AssistStatus, AuditLog, DoctorApplication, DoctorChat, DoctorChatMessage, DoctorComplaint, DoctorComplaintStatus, Donor, Notice,
   Provider, Rating, Role, Task, TaskStatus, TransportRequest, User, VerifStatus, VolunteerProfile,
 } from './types'
 import {
@@ -62,6 +62,7 @@ export interface Store extends DB {
   toast: (kind: Toast['kind'], text: string) => void
   dismissToast: (id: string) => void
   login: (email: string, password: string, portal: 'general' | 'admin') => MaybePromise<AuthResult>
+  sendPasswordReset: (email: string) => MaybePromise<void>
   register: (v: { name: string; email: string; password: string; role: Exclude<Role, 'admin'>; area: string; specialty?: string; regNo?: string; experience?: number; licenseFile?: File; about?: string }) => MaybePromise<AuthResult>
   logout: () => MaybePromise<void>
   resetDemo: () => MaybePromise<void>
@@ -86,6 +87,8 @@ export interface Store extends DB {
   rescheduleAppointment: (id: string, providerId: string, date: string, slot: string) => Promise<void>
   setDoctorAvailability: (slots: string[], availableDays: number[]) => MaybePromise<void>
   setDoctorPhoto: (file: File) => MaybePromise<void>
+  startDoctorChat: (providerId: string) => MaybePromise<string>
+  sendDoctorMessage: (chatId: string, body: string) => MaybePromise<void>
   submitRating: (v: { targetType: 'doctor'; appointmentId: string; rating: number; comment: string } | { targetType: 'volunteer'; taskId: string; rating: number; comment: string }) => MaybePromise<void>
   downloadLicense: (applicationId: string) => Promise<void>
   bookTransport: (v: Omit<TransportRequest, 'id' | 'patientId' | 'patientName' | 'hospitalName' | 'status' | 'createdAt'>) => MaybePromise<void>
@@ -138,6 +141,7 @@ export function DemoStoreProvider({ children, firebaseAvailable = false }: { chi
       setDb((d) => ({ ...d, sessionId: u.id }))
       return { user: u }
     },
+    sendPasswordReset: async () => { throw new Error('Email password reset is available for Firebase accounts only.') },
 
     register: (v) => {
       if (db.users.some((u) => u.email.toLowerCase() === v.email.trim().toLowerCase())) return { error: 'An account with this email already exists.' }
@@ -341,6 +345,8 @@ export function DemoStoreProvider({ children, firebaseAvailable = false }: { chi
       setDb((d) => ({ ...d, providers: d.providers.map((provider) => provider.id === me.providerId ? { ...provider, slots, availableDays } : provider) }))
     },
     setDoctorPhoto: async () => { throw new Error('Profile photo uploads require a Firebase doctor account.') },
+    startDoctorChat: async () => { throw new Error('Private doctor chats require a Firebase account.') },
+    sendDoctorMessage: async () => { throw new Error('Private doctor chats require a Firebase account.') },
     setDoctorOnline: async (available) => {
       if (!me?.providerId || me.role !== 'doctor') throw new Error('A verified doctor profile is required.')
       const affected = db.appointments.filter((a) => a.providerId === me.providerId && a.date >= new Date().toISOString().slice(0, 10) && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status))

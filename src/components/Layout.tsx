@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell, BadgeCheck, CalendarDays, ClipboardList, Droplet, HandHeart, HeartPulse, House, LogOut, Menu, Search, Moon, Sun,
-  ShieldCheck, Stethoscope, UserRound, Users, X, Hospital, type LucideIcon,
+  ShieldCheck, Stethoscope, UserRound, Users, X, Hospital, MessageCircle, type LucideIcon,
 } from 'lucide-react'
 import { useStore } from '../lib/store'
 import type { Role } from '../lib/types'
@@ -19,8 +19,8 @@ const navText = (label: string, t: (key: string) => string) => t(navKey[label] ?
 
 const quickNavFor = (role: Role | undefined): NavItem[] => {
   const all = navFor(role)
-  const preferred = role === 'patient' ? ['/patient/dashboard', '/explore', '/appointments', '/assistance']
-    : role === 'doctor' ? ['/doctor/dashboard', '/doctor/verification']
+  const preferred = role === 'patient' ? ['/patient/dashboard', '/explore', '/appointments', '/assistance', '/messages']
+    : role === 'doctor' ? ['/doctor/dashboard', '/doctor/verification', '/messages']
     : role === 'volunteer' ? ['/volunteer/dashboard', '/volunteers', '/explore']
         : ['/explore', '/assistance', '/volunteers', '/volunteer/dashboard']
   return preferred.map((path) => all.find((item) => item.to === path)).filter((item): item is NavItem => Boolean(item))
@@ -33,6 +33,7 @@ const navFor = (role: Role | undefined): NavItem[] => {
     ...pub,
     { to: '/volunteers', label: 'Volunteers', icon: HandHeart },
     { to: '/appointments', label: 'Appointments', icon: CalendarDays },
+    { to: '/messages', label: 'Doctor chats', icon: MessageCircle },
     { to: '/transport', label: 'Transport', icon: Hospital },
     { to: '/assistance', label: 'Get help', icon: HeartPulse },
   ]
@@ -40,6 +41,7 @@ const navFor = (role: Role | undefined): NavItem[] => {
   if (role === 'doctor') return [
     { to: '/doctor/dashboard', label: 'Appointments', icon: CalendarDays },
     { to: '/doctor/verification', label: 'Verification', icon: BadgeCheck },
+    { to: '/messages', label: 'Patient chats', icon: MessageCircle },
   ]
   return [
     ...pub,

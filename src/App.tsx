@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AdminShell, Protected, Shell } from './components/Layout'
 import Landing from './pages/Landing'
@@ -13,6 +14,9 @@ import Volunteers from './pages/Volunteers'
 import Transport from './pages/Transport'
 import { DoctorDashboard, DoctorVerification } from './pages/Doctor'
 import { AdminAudit, AdminDashboard, AdminDonors, AdminProviders, AdminRequests, AdminResponse, AdminUsers, AdminVerification } from './pages/Admin'
+
+const DoctorChatPage = lazy(() => import('./pages/DoctorChat').then((module) => ({ default: module.DoctorChatPage })))
+const DoctorInboxPage = lazy(() => import('./pages/DoctorChat').then((module) => ({ default: module.DoctorInboxPage })))
 
 export default function App() {
   return (
@@ -33,6 +37,8 @@ export default function App() {
         <Route path="/volunteer/dashboard" element={<Protected roles={['volunteer']}><Volunteer /></Protected>} />
         <Route path="/doctor/dashboard" element={<Protected roles={['doctor']}><DoctorDashboard /></Protected>} />
         <Route path="/doctor/verification" element={<Protected roles={['doctor']}><DoctorVerification /></Protected>} />
+        <Route path="/messages" element={<Protected roles={['patient', 'doctor']}><Suspense fallback={<div className="py-8 text-sm text-slate-600">Loading private chats…</div>}><DoctorInboxPage /></Suspense></Protected>} />
+        <Route path="/messages/:chatId" element={<Protected roles={['patient', 'doctor']}><Suspense fallback={<div className="py-8 text-sm text-slate-600">Loading private chat…</div>}><DoctorChatPage /></Suspense></Protected>} />
       </Route>
       <Route path="/admin/login" element={<Shell />}>
         <Route index element={<AdminLogin />} />

@@ -18,6 +18,11 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'volunteer';
     }
+    function doctorChatMember(chatId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/doctorChats/$(chatId))
+        && request.auth.uid in get(/databases/$(database)/documents/doctorChats/$(chatId)).data.participantIds;
+    }
 
     match /users/{uid} {
       allow get: if own(uid) || admin();
@@ -83,6 +88,52 @@ service cloud.firestore {
       allow update: if admin() || (own(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['about', 'area', 'available']));
       allow delete: if admin();
     }
+    match /doctorChats/{chatId} {
+      allow get, list: if signedIn() && request.auth.uid in resource.data.participantIds;
+      allow create: if patient()
+        && request.resource.data.keys().hasAll(['id', 'participantIds', 'patientId', 'patientName', 'doctorId', 'doctorName', 'providerId', 'providerName', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['id', 'participantIds', 'patientId', 'patientName', 'doctorId', 'doctorName', 'providerId', 'providerName', 'createdAt', 'updatedAt'])
+        && request.resource.data.id == chatId
+        && request.resource.data.patientId == request.auth.uid
+        && request.resource.data.patientName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+        && request.resource.data.doctorId is string
+        && request.resource.data.doctorId != request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.doctorId))
+        && get(/databases/$(database)/documents/users/$(request.resource.data.doctorId)).data.role == 'doctor'
+        && request.resource.data.providerId is string
+        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.kind == 'doctor'
+        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.ownerUid == request.resource.data.doctorId
+        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.verified == true
+        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.suspended != true
+        && request.resource.data.providerName == get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.name
+        && request.resource.data.doctorName == request.resource.data.providerName
+        && request.resource.data.participantIds is list
+        && request.resource.data.participantIds.size() == 2
+        && request.resource.data.participantIds.hasAll([request.auth.uid, request.resource.data.doctorId])
+        && request.resource.data.participantIds.hasOnly([request.auth.uid, request.resource.data.doctorId])
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string;
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.participantIds
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt'])
+        && request.resource.data.updatedAt is string;
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if doctorChatMember(chatId);
+        allow create: if doctorChatMember(chatId)
+          && request.resource.data.keys().hasAll(['senderId', 'senderName', 'body', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['senderId', 'senderName', 'body', 'createdAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.senderName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 4000
+          && request.resource.data.createdAt is string;
+        allow update, delete: if false;
+      }
+    }
+
     match /doctorComplaints/{id} {
       allow read: if admin() || (patient() && resource.data.patientId == request.auth.uid);
       allow create: if patient()

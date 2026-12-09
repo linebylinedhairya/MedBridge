@@ -13,7 +13,7 @@ const dates = () => Array.from({ length: 5 }, (_, i) => {
 
 export default function DoctorProfile() {
   const { id } = useParams()
-  const { providers, appointments, me, bookAppointment, createDoctorComplaint, toast, ratings } = useStore()
+  const { providers, appointments, me, bookAppointment, createDoctorComplaint, startDoctorChat, toast, ratings, mode: appMode } = useStore()
   const nav = useNavigate()
   const p = providers.find((x) => x.id === id)
   const reviews = ratings.filter((r) => r.targetType === 'doctor' && r.targetId === id)
@@ -26,6 +26,8 @@ export default function DoctorProfile() {
   const [reason, setReason] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [chatBusy, setChatBusy] = useState(false)
+  const [chatError, setChatError] = useState('')
   const [reportOpen, setReportOpen] = useState(false)
   const [reportCategory, setReportCategory] = useState('Appointment concern')
   const [reportDetails, setReportDetails] = useState('')
@@ -51,6 +53,14 @@ export default function DoctorProfile() {
       toast('success', 'Your private report was sent to the MedBridge admin team.')
     } catch (error) { setReportError(error instanceof Error ? error.message : 'Could not send your report.') }
     finally { setReportBusy(false) }
+  }
+
+  const openPrivateChat = async () => {
+    setChatError('')
+    setChatBusy(true)
+    try { const chatId = await startDoctorChat(p.id); nav(`/messages/${chatId}`) }
+    catch (error) { setChatError(error instanceof Error ? error.message : 'Could not open a private chat.') }
+    finally { setChatBusy(false) }
   }
 
   const taken = (s: string) => appointments.some((a) => a.providerId === p.id && a.date === date && a.slot === s && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status))
@@ -89,6 +99,7 @@ export default function DoctorProfile() {
             </div>
             <p className="mt-4 flex items-center gap-1 text-sm text-slate-600"><MapPin size={16} />{p.area}, Pune</p>
             {p.experience ? <p className="mt-1 text-sm text-slate-600">{p.experience} years experience</p> : null}
+            {p.kind === 'doctor' && <div className="mt-4 rounded-xl border border-violet-100 bg-violet-50 p-3"><p className="font-semibold text-navy">Private chat</p><p className="mt-1 text-xs text-slate-600">Only you and this doctor can open it in MedBridge. Messages are encrypted by Firebase in transit and at rest, but are not end-to-end encrypted.</p><div className="mt-3">{!me ? <Link to="/login" state={{ from: `/doctors/${p.id}` }}><Button variant="secondary">Sign in as a patient to message</Button></Link> : me.role !== 'patient' ? <p className="text-xs text-slate-600">Only patient accounts can start a private doctor chat.</p> : appMode !== 'firebase' ? <p className="text-xs text-slate-600">Sign in with a Firebase patient account to start a private chat.</p> : p.ownerUid && p.verified && !p.suspended ? <Button variant="secondary" loading={chatBusy} onClick={() => void openPrivateChat()}>Message doctor privately</Button> : <p className="text-xs text-slate-600">Private chat is not available for this provider account.</p>}</div>{chatError && <p role="alert" className="mt-2 text-xs text-red-700">{chatError}</p>}</div>}
             {p.kind === 'doctor' && <div className="mt-4 rounded-xl bg-ice p-3"><p className="font-semibold text-navy">Clinic hours</p><p className="mt-1 text-sm text-slate-700">{(p.availableDays ?? [0, 1, 2, 3, 4, 5, 6]).map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ')}</p><p className="mt-1 text-sm text-slate-700">Available times: {p.slots.join(' · ')}</p></div>}
             <p className="mt-4 text-sm text-slate-700">{p.about}</p>
             {p.kind === 'doctor' && <div className="mt-4 border-t border-slate-100 pt-3">{me?.role === 'patient' ? <Button variant="secondary" onClick={() => setReportOpen(true)}>Report a concern about this doctor</Button> : !me ? <Link to="/login" state={{ from: `/doctors/${p.id}` }}><Button variant="secondary">Sign in as a patient to report a concern</Button></Link> : <p className="text-xs text-slate-500">Only patient accounts can submit doctor reports.</p>}</div>}

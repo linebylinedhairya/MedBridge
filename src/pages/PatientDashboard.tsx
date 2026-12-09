@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { AlertTriangle, CalendarDays, ClipboardList, Droplet, HandHeart, HeartPulse, Pill, Search } from 'lucide-react'
+import { AlertTriangle, CalendarDays, ClipboardList, Droplet, HandHeart, HeartPulse, Pill, Search, MessageCircle } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { Card, EmergencyNote, PageHeader, StatusChip } from '../components/ui'
 import { useI18n } from '../lib/i18n'
@@ -24,6 +24,7 @@ export default function PatientDashboard() {
     { to: '/blood-requests', icon: Droplet, label: t('requestBlood') },
     { to: '/assistance?tab=medicine', icon: Pill, label: t('requestMedicine') },
     { to: '/assistance?tab=support', icon: HandHeart, label: t('askSupport') },
+    { to: '/messages', icon: MessageCircle, label: 'Doctor chats' },
   ]
   return (
     <div className="space-y-8">
