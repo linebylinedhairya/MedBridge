@@ -14,6 +14,22 @@ npm run dev      # http://localhost:5173
 npm run build    # type-check + production build
 ```
 
+## Publish a live link (GitHub Pages)
+
+1. Create a new GitHub repository and push this folder to the `main` branch:
+   ```bash
+   git init && git add . && git commit -m "CareBridge demo"
+   git branch -M main
+   git remote add origin https://github.com/YOUR-USER/YOUR-REPO.git
+   git push -u origin main
+   ```
+2. In the repo go to **Settings > Pages** and set **Source** to **GitHub Actions**.
+3. The **Deploy to GitHub Pages** workflow runs on every push to `main`. When it turns green (about 1 minute),
+   your link is `https://YOUR-USER.github.io/YOUR-REPO/` (also shown in the workflow run).
+
+Notes: the site uses hash URLs (`/#/explore`) so refreshing and sharing deep links work on Pages. Demo data lives in each
+visitor's own browser (localStorage), so visitors do not see each other's changes. "Reset demo data" is in the profile menu.
+
 ## Demo accounts (local only)
 
 | Role | Email | Password | Sign-in page |
