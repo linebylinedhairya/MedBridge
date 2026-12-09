@@ -1,100 +1,57 @@
-# CareBridge (hackathon demo)
+# CareBridge
 
-Healthcare coordination for Pune: appointments, blood/medicine/other assistance, and volunteer support.
-React + TypeScript + Vite + Tailwind + React Router + Lucide.
+Mobile-friendly healthcare coordination for Pune: appointment requests, community assistance, doctor applications and admin verification. Built with React, TypeScript, Vite, Firebase Authentication and Firestore.
 
-> **Demo mode.** All providers, donors, slots and tasks are fictional sample data. Nothing is verified live.
-> CareBridge coordinates access and support. It does not diagnose or prescribe.
+> CareBridge is a hackathon prototype, not a medical service. Seed doctors, donor matches and appointment slots are fictional examples. Do not enter real patient medical information.
 
-## Run
+## Run locally
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # type-check + production build
+copy .env.example .env.local   # Windows PowerShell: Copy-Item .env.example .env.local
+npm run dev
 ```
 
-## Publish a live link (GitHub Pages)
+The Firebase config is public web-app configuration. Keep `.env.local` on your computer; it is ignored by Git. Without it, the site opens in Judge Demo mode. `npm run build` type-checks and builds the site.
 
-1. Create a new GitHub repository and push this folder to the `main` branch:
-   ```bash
-   git init && git add . && git commit -m "CareBridge demo"
-   git branch -M main
-   git remote add origin https://github.com/YOUR-USER/YOUR-REPO.git
-   git push -u origin main
-   ```
-2. In the repo go to **Settings > Pages** and set **Source** to **GitHub Actions**.
-3. The **Deploy to GitHub Pages** workflow runs on every push to `main`. When it turns green (about 1 minute),
-   your link is `https://YOUR-USER.github.io/YOUR-REPO/` (also shown in the workflow run).
+## Judge Demo
 
-Notes: the site uses hash URLs (`/#/explore`) so refreshing and sharing deep links work on Pages. Demo data lives in each
-visitor's own browser (localStorage), so visitors do not see each other's changes. "Reset demo data" is in the profile menu.
+Open `/demo` (or click **Judge demo** on the home page) to use the patient, approved doctor, volunteer and admin demo accounts. The sample data is saved only in that browser. The hub can reset it or return to Firebase sign-in.
 
-## Demo accounts (local only)
+| Role | Email | Password |
+|---|---|---|
+| Patient | `patient@carebridge.demo` | `demo1234` |
+| Approved doctor | `doctor@carebridge.demo` | `demo1234` |
+| Volunteer | `volunteer@carebridge.demo` | `demo1234` |
+| Admin reviewer | `admin@carebridge.demo` | `admin1234` |
 
-| Role | Email | Password | Sign-in page |
-|---|---|---|---|
-| Patient | patient@carebridge.demo | demo1234 | /login |
-| Doctor (approved) | doctor@carebridge.demo | demo1234 | /login |
-| Volunteer | volunteer@carebridge.demo | demo1234 | /login |
-| Admin | admin@carebridge.demo | admin1234 | /admin/login |
+## Firebase setup
 
-You can also register new patients, volunteers and doctors. A new doctor starts as **Pending review** and is
-hidden from the directory until an admin approves them. "Reset demo data" is in the profile menu.
+1. Enable Email/Password in Firebase Authentication and create a Firestore database.
+2. Copy `.env.example` to `.env.local` and fill in the Firebase web app configuration.
+3. Deploy the included Firestore rules: install Firebase CLI, run `firebase login`, then `firebase deploy --only firestore:rules` from this folder.
+4. Create the first admin in Firebase Console > Authentication. Copy that account's UID, then create `users/{UID}` in Firestore with fields `id` (string, same UID), `name` (string), `email` (string), and `role` (string: `admin`). This one-time owner setup is required because public registration cannot create admins.
+5. The GitHub Pages workflow uses the provided Firebase web configuration by default; optional `VITE_FIREBASE_*` repository Actions variables can override it. These browser configuration values are public; never add a Firebase service-account key to the browser app.
+6. In Firebase Authentication > Settings > Authorized domains, add the GitHub Pages host (for example `linebylinedhairya.github.io`).
+7. License uploads use Cloud Storage. Firebase currently requires the project to use the Blaze pay-as-you-go plan for Storage. Review its billing settings before enabling it. After Storage is enabled, run `firebase deploy --only storage` as well as `firebase deploy --only firestore:rules`.
 
-## 3-minute demo script
+Doctor registrations require a license PDF/JPG/PNG (10 MB max) and create a `Pending review` application. Admin reviewers sign in at `/admin/login`, inspect the registration number and uploaded file, then approve, request corrections or reject it. Approval creates the public provider listing and links it to the doctor's account.
 
-1. Patient: Explore > Dr. Rohan Kulkarni > pick online/in-person, date, slot > submit.
-2. Doctor (sign out, sign in as doctor): Confirm the request. Sign back in as patient to see **Confirmed**.
-3. Patient: Get help > Blood > O+ > submit. See sample donor matches (no phone numbers/addresses). Filter the donor directory.
-4. Patient: Get help > Community support > post a transport request.
-5. Volunteer: Available > Accept > Start > Mark completed. Patient tracker updates; task lands in Completed history.
-6. Register a doctor > admin portal > Doctor verification > Approve. Doctor now appears in Explore. Check Audit logs.
+## Install on a phone or computer
 
-## Requirement map (Track 03)
+Deploy the site over HTTPS (GitHub Pages provides HTTPS), then use the floating **Install CareBridge** prompt or the browser's install option. On iPhone/iPad, open the site in Safari, tap **Share**, then **Add to Home Screen**. The installed app caches its shell for offline opening; Firebase data changes still need a network connection.
 
-| Requirement | Where |
-|---|---|
-| Hospitals, clinics, doctors; search/filter by specialty & location | `/explore` |
-| Provider details + sample slots, online/offline booking | `/doctors/:id` |
-| Status tracking, patient + doctor see same state | `/appointments`, `/doctor/dashboard` |
-| Blood / medicine / other requests, donor match + filters, tracker | `/assistance`, `/blood-requests` |
-| Transport / supplies / elderly care requests | `/assistance?tab=support` |
-| Volunteer Available / Active / Completed, accept/start/progress/complete | `/volunteer/dashboard` |
-| Doctor verification (manual, admin only) | `/doctor/verification`, `/admin/doctor-verification` |
-| Audit log | `/admin/audit-logs` |
+## Current workflows
 
-## Architecture
+- Patient: browse verified providers by locality, use device location to choose a nearby supported area, view doctor hours and open time slots, request a visit, rate completed care, and submit blood/medicine/help requests.
+- Patient/donor: opt in to the blood donor directory and pause or resume your listing at any time.
+- Volunteer: create a public non-clinical profile; patients can find available volunteers by locality and view ratings.
+- Doctor: apply with a required license document, view application status, publish weekly hours and time slots, manage appointment requests, and see patient feedback after approval.
+- Volunteer: accept a task, start it, send progress and complete it.
+- Admin: review doctors, suspend listings, manage requests and inspect audit records.
 
-- `src/lib/store.tsx` is the **data layer** (localStorage-backed, shared by all roles). UI only calls `useStore()`.
-- `src/lib/data.ts` holds clearly labelled fictional seed data.
-- `src/pages/*` are feature screens; `src/components/*` are shared UI and layout.
+## Prototype limits
 
-## Known limitations (be honest in the pitch)
-
-- Auth, roles and "admin-only" actions are **client-side demo logic**. Real security needs Firebase Auth custom
-  claims, Security Rules and Cloud Functions (below). Passwords in the demo store are plaintext by design: demo only.
-- The volunteer "claim" is not concurrency-safe here; production must use a Firestore transaction.
-- No real document upload, payments, SMS/email, maps, or live availability.
-- Not reviewed for Indian data-protection obligations (DPDP Act). Do not claim compliance without legal review.
-
-## Moving to Firebase (Stage 5)
-
-1. Create a Firebase project; enable Email/Password auth, Firestore and Storage. Copy `.env.example` to `.env` and fill the placeholders.
-2. `npm i firebase`; add `src/lib/firebase.ts` reading `import.meta.env.VITE_FIREBASE_*`.
-3. Replace each action in `store.tsx` with Firestore calls. Keep the same function names so pages don't change.
-4. Cloud Functions (trusted): `approveDoctor` / `rejectDoctor` / `suspendDoctor` (check `request.auth.token.admin`, write the audit log),
-   `claimTask` (Firestore transaction), `createBloodRequest` (server-side donor matching), `setUserRole`.
-5. Security Rules: patients read/write only their own docs; doctors read only appointments with their `providerId`;
-   volunteers read only `tasks` (no patient records); `doctorApplications` write-once by owner, status changes by admin function only;
-   credentials in Storage readable by admin only. Add App Check and rate limiting.
-
-## Ideas to add next
-
-**Quick wins:** SMS/WhatsApp reminders; Hindi & Marathi UI; map view with distance sorting; saved/favourite providers;
-reviews after completed visits; PWA/offline mode; dark mode; accessibility audit with a screen reader.
-
-**Higher impact:** emergency-info card (blood group, allergies, emergency contact) the patient controls; donor eligibility
-tracker (90-day gap) and reminders; real e-prescription upload with pharmacist verification; teleconsult video link;
-volunteer ratings, badges and background-check status; NGO and blood-bank partner dashboards; analytics for admin
-(response time, fulfilment rate); consent and data-export/delete controls for patients.
+- Firestore rules protect role and document access, but admin provisioning is a manual console operation. Review the rules before using real data.
+- No Cloud Functions, SMS/email reminders, payment, maps, or medical record storage. Locality search uses supported Pune areas; GPS selects the closest supported area rather than revealing exact coordinates.
+- The Firebase browser configuration is public. Restrict its API key by referrer in Google Cloud Console and rely on Firebase Auth and Firestore Rules for access control.

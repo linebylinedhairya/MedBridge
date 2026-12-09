@@ -27,15 +27,14 @@ export function AdminDashboard() {
 }
 
 function ApplicationCard({ a }: { a: DoctorApplication }) {
-  const { reviewApplication, toast } = useStore()
+  const { reviewApplication, downloadLicense, toast } = useStore()
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
-  const act = (s: VerifStatus, needNote: boolean) => {
+  const act = async (s: VerifStatus, needNote: boolean) => {
     if (needNote && note.trim().length < 5) return setErr('Add a reason (at least 5 characters) for the doctor.')
     setErr('')
-    reviewApplication(a.id, s, note.trim())
-    toast('success', `Application ${s.toLowerCase()}. Action logged in audit log.`)
-    setNote('')
+    try { await reviewApplication(a.id, s, note.trim()); toast('success', `Application ${s.toLowerCase()}. Action logged in audit log.`); setNote('') }
+    catch (error) { setErr(error instanceof Error ? error.message : 'Could not review this application.') }
   }
   const finished = ['Approved', 'Rejected'].includes(a.status)
   return (
@@ -45,6 +44,7 @@ function ApplicationCard({ a }: { a: DoctorApplication }) {
           <h2 className="font-bold text-navy">{a.name}</h2>
           <p className="text-sm text-slate-600">{a.specialty} · {a.area} · {a.experience} yrs</p>
           <p className="text-sm text-slate-500">Registration no: {a.regNo || 'Not provided'}</p>
+          <div className="mt-2">{a.licensePath ? <Button size="sm" variant="secondary" onClick={async () => { try { await downloadLicense(a.id); toast('success', 'License document downloaded securely.') } catch (error) { toast('error', error instanceof Error ? error.message : 'Could not download license.') } }}>Review license · {a.licenseFileName}</Button> : a.licenseFileName ? <p className="text-xs text-amber-800">Demo placeholder attached: {a.licenseFileName} (not an actual credential).</p> : <p className="text-xs text-slate-500">Sample application · no credential file.</p>}</div>
         </div>
         <StatusChip status={a.status} />
       </div>
@@ -107,7 +107,7 @@ export function AdminProviders() {
             <tr key={p.id} className="border-t border-slate-100">
               <td className="p-3 font-semibold text-navy">{p.name}</td><td className="p-3 capitalize">{p.kind}</td><td className="p-3">{p.area}</td>
               <td className="p-3"><Chip tone={p.suspended ? 'red' : 'green'}>{p.suspended ? 'Suspended' : 'Listed'}</Chip></td>
-              <td className="p-3 text-right"><Button size="sm" variant={p.suspended ? 'secondary' : 'danger'} onClick={() => { setProviderSuspended(p.id, !p.suspended); toast('success', p.suspended ? 'Provider reinstated.' : 'Provider suspended.') }}>{p.suspended ? 'Reinstate' : 'Suspend'}</Button></td>
+              <td className="p-3 text-right"><Button size="sm" variant={p.suspended ? 'secondary' : 'danger'} onClick={async () => { try { await setProviderSuspended(p.id, !p.suspended); toast('success', p.suspended ? 'Provider reinstated.' : 'Provider suspended.') } catch { toast('error', 'Could not update provider.') } }}>{p.suspended ? 'Reinstate' : 'Suspend'}</Button></td>
             </tr>
           ))}</tbody>
         </table>
@@ -117,7 +117,7 @@ export function AdminProviders() {
 }
 
 export function AdminRequests() {
-  const { assists, tasks, setAssistStatus, toast } = useStore()
+  const { assists, tasks, rides, setTransportStatus, setAssistStatus, toast } = useStore()
   const next: Partial<Record<AssistStatus, AssistStatus>> = { Received: 'Matching', Matching: 'Assistance arranged', 'Assistance arranged': 'Completed' }
   return (
     <div>
@@ -132,7 +132,7 @@ export function AdminRequests() {
             </div>
             <div className="flex items-center gap-2">
               <StatusChip status={r.status} />
-              {next[r.status] && <Button size="sm" onClick={() => { setAssistStatus(r.id, next[r.status]!); toast('success', `Moved to ${next[r.status]}.`) }}>Move to {next[r.status]}</Button>}
+              {next[r.status] && <Button size="sm" onClick={async () => { try { await setAssistStatus(r.id, next[r.status]!); toast('success', `Moved to ${next[r.status]}.`) } catch { toast('error', 'Could not update request.') } }}>Move to {next[r.status]}</Button>}
             </div>
           </Card>
         ))}</div>
@@ -144,6 +144,11 @@ export function AdminRequests() {
           <StatusChip status={t.status} />
         </Card>
       ))}</div>
+      <h2 className="mb-3 mt-8 font-bold text-navy">Ambulance and hospital vehicles</h2>
+      {rides.length === 0 ? <p className="text-sm text-slate-600">No transport requests yet.</p> : <div className="space-y-3">{rides.map((ride) => {
+        const next = ride.status === 'Requested' ? 'Confirmed' : ride.status === 'Confirmed' ? 'Vehicle dispatched' : ride.status === 'Vehicle dispatched' ? 'Completed' : null
+        return <Card key={ride.id} className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold capitalize text-navy">{ride.kind} · {ride.patientName}</p><p className="text-sm text-slate-600">{ride.hospitalName} · {ride.pickupArea} → {ride.destination}</p><p className="text-xs text-slate-500">{new Date(ride.requestedAt).toLocaleString()}</p></div><div className="flex items-center gap-2"><StatusChip status={ride.status} />{next && <Button size="sm" onClick={async () => { try { await setTransportStatus(ride.id, next); toast('success', `Transport status: ${next}.`) } catch { toast('error', 'Could not update transport status.') } }}>{next}</Button>}</div></Card>
+      })}</div>}
     </div>
   )
 }

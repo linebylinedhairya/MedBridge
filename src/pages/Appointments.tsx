@@ -4,6 +4,8 @@ import { CalendarDays, MapPinned, Video } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { Button, Card, Empty, Modal, PageHeader, StatusChip, Timeline } from '../components/ui'
 import type { Appointment } from '../lib/types'
+import type { ReactNode } from 'react'
+import RatingForm from '../components/RatingForm'
 
 export const apptSteps = ['Requested', 'Confirmed', 'Completed']
 export function apptProgress(s: Appointment['status']) {
@@ -13,7 +15,7 @@ export function apptProgress(s: Appointment['status']) {
   return { current: 1, failed: true }
 }
 
-export function AppointmentCard({ a, onCancel }: { a: Appointment; onCancel?: () => void }) {
+export function AppointmentCard({ a, onCancel, feedback }: { a: Appointment; onCancel?: () => void; feedback?: ReactNode }) {
   const pr = apptProgress(a.status)
   const steps = a.status === 'Cancelled' || a.status === 'No-show' ? ['Requested', a.status] : apptSteps
   const cur = a.status === 'Cancelled' || a.status === 'No-show' ? 1 : pr.current
@@ -30,6 +32,7 @@ export function AppointmentCard({ a, onCancel }: { a: Appointment; onCancel?: ()
       </div>
       <div className="mt-4"><Timeline steps={steps} current={cur} failed={a.status === 'Cancelled' || a.status === 'No-show'} /></div>
       {a.status === 'Rescheduled' && <p className="mt-2 text-sm text-slate-600">The doctor rescheduled this appointment to the date and time above.</p>}
+      {feedback}
       {onCancel && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status) && (
         <div className="mt-4"><Button variant="danger" size="sm" onClick={onCancel}>Cancel appointment</Button></div>
       )}
@@ -38,7 +41,7 @@ export function AppointmentCard({ a, onCancel }: { a: Appointment; onCancel?: ()
 }
 
 export default function Appointments() {
-  const { appointments, me, setAppointmentStatus, toast } = useStore()
+  const { appointments, me, setAppointmentStatus, submitRating, ratings, toast } = useStore()
   const [target, setTarget] = useState<string | null>(null)
   const mine = appointments.filter((a) => a.patientId === me?.id)
   return (
@@ -47,13 +50,16 @@ export default function Appointments() {
       {mine.length === 0 ? (
         <Empty icon={CalendarDays} title="No appointments yet" text="Find a doctor and request a sample slot." action={<Link to="/explore"><Button>Find a doctor</Button></Link>} />
       ) : (
-        <div className="space-y-4">{mine.map((a) => <AppointmentCard key={a.id} a={a} onCancel={() => setTarget(a.id)} />)}</div>
+        <div className="space-y-4">{mine.map((a) => {
+          const rated = ratings.some((r) => r.targetType === 'doctor' && r.appointmentId === a.id)
+          return <AppointmentCard key={a.id} a={a} onCancel={() => setTarget(a.id)} feedback={a.status === 'Completed' && !rated ? <RatingForm key={`rating-${a.id}`} onSubmit={async (rating, comment) => { await submitRating({ targetType: 'doctor', appointmentId: a.id, rating, comment }) }} /> : null} />
+        })}</div>
       )}
       <Modal open={!!target} title="Cancel this appointment?" onClose={() => setTarget(null)}>
         <p className="text-sm text-slate-600">The doctor will be notified and the slot will be released.</p>
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="secondary" onClick={() => setTarget(null)}>Keep it</Button>
-          <Button variant="danger" onClick={() => { if (target) setAppointmentStatus(target, 'Cancelled'); setTarget(null); toast('success', 'Appointment cancelled.') }}>Cancel appointment</Button>
+          <Button variant="danger" onClick={async () => { if (!target) return; try { await setAppointmentStatus(target, 'Cancelled'); setTarget(null); toast('success', 'Appointment cancelled.') } catch { toast('error', 'Could not cancel appointment.') } }}>Cancel appointment</Button>
         </div>
       </Modal>
     </div>

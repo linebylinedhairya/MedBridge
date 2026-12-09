@@ -4,6 +4,7 @@ import { Droplet, HandHeart, HeartPulse, Info, Pill, ClipboardList, Users } from
 import { useStore } from '../lib/store'
 import { AREAS, BLOOD_GROUPS } from '../lib/data'
 import type { AssistRequest, Task, TaskCategory } from '../lib/types'
+import RatingForm from '../components/RatingForm'
 import { Button, Card, Chip, Empty, EmergencyNote, Field, inputCls, Modal, PageHeader, StatusChip, Timeline } from '../components/ui'
 
 type Tab = 'blood' | 'medicine' | 'other' | 'support'
@@ -42,14 +43,14 @@ function AssistTracker({ r }: { r: AssistRequest }) {
       {r.type === 'blood' && <p className="mt-1 text-xs text-slate-500">A matching blood group does not confirm compatibility. A hospital or blood-bank professional must confirm.</p>}
       {!['Completed', 'Cancelled'].includes(r.status) && (
         <div className="mt-4 flex flex-wrap gap-2">
-          {r.status === 'Assistance arranged' && <Button size="sm" onClick={() => { setAssistStatus(r.id, 'Completed'); toast('success', 'Marked as completed.') }}>Mark completed</Button>}
+          {r.status === 'Assistance arranged' && <Button size="sm" onClick={async () => { try { await setAssistStatus(r.id, 'Completed'); toast('success', 'Marked as completed.') } catch { toast('error', 'Could not update the request.') } }}>Mark completed</Button>}
           <Button size="sm" variant="danger" onClick={() => setConfirm(true)}>Cancel request</Button>
         </div>
       )}
       <Modal open={confirm} title="Cancel this request?" onClose={() => setConfirm(false)}>
         <div className="mt-2 flex justify-end gap-2">
           <Button variant="secondary" onClick={() => setConfirm(false)}>Keep it</Button>
-          <Button variant="danger" onClick={() => { setAssistStatus(r.id, 'Cancelled'); setConfirm(false); toast('info', 'Request cancelled.') }}>Cancel request</Button>
+          <Button variant="danger" onClick={async () => { try { await setAssistStatus(r.id, 'Cancelled'); setConfirm(false); toast('info', 'Request cancelled.') } catch { toast('error', 'Could not cancel the request.') } }}>Cancel request</Button>
         </div>
       </Modal>
     </Card>
@@ -57,7 +58,7 @@ function AssistTracker({ r }: { r: AssistRequest }) {
 }
 
 function TaskTracker({ t }: { t: Task }) {
-  const { taskAction, toast } = useStore()
+  const { taskAction, submitRating, ratings, me, toast } = useStore()
   const cancelled = t.status === 'Cancelled'
   const steps = cancelled ? ['Available', 'Cancelled'] : taskSteps
   const cur = cancelled ? 1 : t.status === 'Completed' ? 4 : taskSteps.indexOf(t.status)
@@ -74,8 +75,9 @@ function TaskTracker({ t }: { t: Task }) {
       <div className="mt-4"><Timeline steps={steps} current={cur} failed={cancelled} /></div>
       {t.volunteerName && <p className="mt-3 text-sm text-slate-700">Volunteer: <strong>{t.volunteerName}</strong></p>}
       {t.progressNote && <p className="mt-1 text-sm text-slate-600">Latest update: {t.progressNote}</p>}
+      {me?.id === t.patientId && t.status === 'Completed' && t.volunteerId && !ratings.some((r) => r.targetType === 'volunteer' && r.taskId === t.id) && <RatingForm key={`vol-rating-${t.id}`} title={`Rate volunteer ${t.volunteerName ?? ''}`} onSubmit={async (rating, comment) => { await submitRating({ targetType: 'volunteer', taskId: t.id, rating, comment }) }} />}
       {['Available', 'Assigned'].includes(t.status) && (
-        <div className="mt-4"><Button size="sm" variant="danger" onClick={() => { const e = taskAction(t.id, 'cancel'); toast(e ? 'error' : 'info', e ?? 'Request cancelled.') }}>Cancel request</Button></div>
+        <div className="mt-4"><Button size="sm" variant="danger" onClick={async () => { const e = await taskAction(t.id, 'cancel'); toast(e ? 'error' : 'info', e ?? 'Request cancelled.') }}>Cancel request</Button></div>
       )}
     </Card>
   )
@@ -83,21 +85,25 @@ function TaskTracker({ t }: { t: Task }) {
 
 function useSubmit() {
   const [busy, setBusy] = useState(false)
-  const run = (fn: () => void) => { if (busy) return; setBusy(true); setTimeout(() => { fn(); setBusy(false) }, 500) }
+  const run = async (fn: () => void | Promise<void>) => { if (busy) return; setBusy(true); try { await fn() } finally { setBusy(false) } }
   return { busy, run }
 }
 
 function BloodTab() {
-  const { createAssist, assists, me, donors, toast } = useStore()
+  const { createAssist, assists, me, donors, registerDonor, setDonorAvailability, toast, mode } = useStore()
   const [f, setF] = useState({ group: '', units: '1', area: me?.area ?? AREAS[0], urgency: 'Urgent', hospital: '', contact: 'In-app message', details: '' })
   const [er, setEr] = useState<Record<string, string>>({})
   const [consent, setConsent] = useState(false)
   const { busy, run } = useSubmit()
   const [dg, setDg] = useState('')
   const [da, setDa] = useState('')
+  const [donorGroup, setDonorGroup] = useState('')
+  const [donorArea, setDonorArea] = useState(me?.area ?? AREAS[0])
+  const [donorConsent, setDonorConsent] = useState(false)
+  const [donorBusy, setDonorBusy] = useState(false)
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }))
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const x: Record<string, string> = {}
     if (!f.group) x.group = 'Choose a blood group.'
@@ -107,25 +113,26 @@ function BloodTab() {
     if (!consent) x.consent = 'Please confirm you understand.'
     setEr(x)
     if (Object.keys(x).length) return
-    run(() => {
-      const r = createAssist({ type: 'blood', group: f.group, units: Number(f.units), area: f.area, urgency: f.urgency as AssistRequest['urgency'], hospital: f.hospital.trim(), contact: f.contact as AssistRequest['contact'], details: f.details.trim() })
+    void run(async () => {
+      const r = await createAssist({ type: 'blood', group: f.group, units: Number(f.units), area: f.area, urgency: f.urgency as AssistRequest['urgency'], hospital: f.hospital.trim(), contact: f.contact as AssistRequest['contact'], details: f.details.trim() })
       toast('success', r.matches && r.matches.length ? `Request received. ${r.matches.length} sample donor match(es) found.` : 'Request received. No sample donor matches yet.')
       setF((p) => ({ ...p, group: '', hospital: '', details: '' })); setConsent(false)
     })
   }
   const shown = donors.filter((d) => d.consent && (!dg || d.group === dg) && (!da || d.area === da))
   const mine = assists.filter((r) => r.patientId === me?.id && r.type === 'blood')
+  const alreadyDonor = donors.some((donor) => donor.ownerUid === me?.id)
   return (
     <div className="space-y-8">
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="mb-4 text-lg font-bold text-navy">Request blood</h2>
           <form onSubmit={submit} className="space-y-4" noValidate>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Blood group" required error={er.group}><select className={inputCls} value={f.group} onChange={(e) => set('group', e.target.value)}><option value="">Select</option>{BLOOD_GROUPS.map((g) => <option key={g}>{g}</option>)}</select></Field>
               <Field label="Units" required error={er.units}><input className={inputCls} type="number" min={1} max={10} value={f.units} onChange={(e) => set('units', e.target.value)} /></Field>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Location" required><select className={inputCls} value={f.area} onChange={(e) => set('area', e.target.value)}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></Field>
               <Field label="Urgency" required><select className={inputCls} value={f.urgency} onChange={(e) => set('urgency', e.target.value)}><option>Routine</option><option>Urgent</option><option>Critical</option></select></Field>
             </div>
@@ -138,13 +145,20 @@ function BloodTab() {
             </label>
             {er.consent && <p role="alert" className="text-xs font-medium text-red-700">{er.consent}</p>}
             {f.urgency === 'Critical' && <EmergencyNote />}
-            <Button type="submit" loading={busy} className="w-full">Submit blood request</Button>
+            <Button type="submit" loading={busy} className="w-full bg-red-600 hover:bg-red-700">Submit blood request</Button>
           </form>
         </Card>
         <Card>
-          <h2 className="mb-1 text-lg font-bold text-navy">Sample donor directory</h2>
-          <p className="mb-3 text-xs text-slate-500">Fictional donors who consented to be listed. No phone numbers or home addresses are shown.</p>
-          <div className="mb-3 grid grid-cols-2 gap-3">
+          <h2 className="mb-1 text-lg font-bold text-navy">Blood donor directory</h2>
+          <p className="mb-3 text-xs text-slate-500">{mode === 'demo' ? 'Fictional sample donors.' : 'Only donors who opted in are listed.'} No phone numbers or home addresses are shown.</p>
+          {me?.role === 'patient' && !alreadyDonor && <div className="mb-4 rounded-xl border border-blue-200 bg-ice p-3">
+            <h3 className="font-semibold text-navy">Register as a blood donor</h3><p className="mt-1 text-xs text-slate-600">Only your blood group and selected locality appear in the directory. Your contact details stay private.</p>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Blood group" required><select className={inputCls} value={donorGroup} onChange={(e) => setDonorGroup(e.target.value)}><option value="">Select</option>{BLOOD_GROUPS.map((g) => <option key={g}>{g}</option>)}</select></Field><Field label="Your locality" required><select className={inputCls} value={donorArea} onChange={(e) => setDonorArea(e.target.value)}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></Field></div>
+            <label className="mt-3 flex items-start gap-2 text-xs text-slate-700"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={donorConsent} onChange={(e) => setDonorConsent(e.target.checked)} />I agree to show my blood group and locality as an available donor listing. No contact info is published.</label>
+            <Button size="sm" className="mt-3 bg-red-600 hover:bg-red-700" loading={donorBusy} disabled={!donorGroup || !donorConsent} onClick={async () => { setDonorBusy(true); try { await registerDonor({ group: donorGroup, area: donorArea }); toast('success', 'You are now listed as a donor.') } catch (error) { toast('error', error instanceof Error ? error.message : 'Could not register.') } finally { setDonorBusy(false) } }}>Join donor directory</Button>
+          </div>}
+          {alreadyDonor && <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800"><span>You are registered as a donor.</span><Button size="sm" variant="secondary" onClick={async () => { try { const current = donors.find((d) => d.ownerUid === me?.id); await setDonorAvailability(!(current?.available ?? true)); toast('success', current?.available ? 'You are marked unavailable.' : 'You are listed as available.') } catch { toast('error', 'Could not update donor availability.') } }}>{donors.find((d) => d.ownerUid === me?.id)?.available ? 'Pause listing' : 'Set available'}</Button></div>}
+          <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <select aria-label="Filter by blood group" className={inputCls} value={dg} onChange={(e) => setDg(e.target.value)}><option value="">All groups</option>{BLOOD_GROUPS.map((g) => <option key={g}>{g}</option>)}</select>
             <select aria-label="Filter by location" className={inputCls} value={da} onChange={(e) => setDa(e.target.value)}><option value="">All areas</option>{AREAS.map((g) => <option key={g}>{g}</option>)}</select>
           </div>
@@ -180,7 +194,7 @@ function MedicineTab({ kind }: { kind: 'medicine' | 'other' }) {
   const [er, setEr] = useState<Record<string, string>>({})
   const { busy, run } = useSubmit()
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }))
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const x: Record<string, string> = {}
     if (kind === 'medicine' && f.medicine.trim().length < 2) x.medicine = 'Enter the medicine name.'
@@ -188,8 +202,8 @@ function MedicineTab({ kind }: { kind: 'medicine' | 'other' }) {
     if (f.details.trim().length < 5) x.details = 'Add a short description.'
     setEr(x)
     if (Object.keys(x).length) return
-    run(() => {
-      createAssist({ type: kind, medicine: kind === 'medicine' ? f.medicine.trim() : undefined, quantity: f.quantity, rxNote: f.rxNote, area: f.area, urgency: f.urgency as AssistRequest['urgency'], contact: f.contact as AssistRequest['contact'], details: f.details.trim() })
+    void run(async () => {
+      await createAssist({ type: kind, medicine: kind === 'medicine' ? f.medicine.trim() : undefined, quantity: f.quantity, rxNote: f.rxNote, area: f.area, urgency: f.urgency as AssistRequest['urgency'], contact: f.contact as AssistRequest['contact'], details: f.details.trim() })
       toast('success', 'Request received. A coordinator will review it.')
       setF((p) => ({ ...p, medicine: '', quantity: '', rxNote: '', details: '' }))
     })
@@ -204,12 +218,12 @@ function MedicineTab({ kind }: { kind: 'medicine' | 'other' }) {
         )}
         <form onSubmit={submit} className="space-y-4" noValidate>
           {kind === 'medicine' && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Medicine name" required error={er.medicine}><input className={inputCls} value={f.medicine} onChange={(e) => set('medicine', e.target.value)} /></Field>
               <Field label="Quantity" required error={er.quantity}><input className={inputCls} value={f.quantity} onChange={(e) => set('quantity', e.target.value)} placeholder="e.g. 2 strips" /></Field>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Location" required><select className={inputCls} value={f.area} onChange={(e) => set('area', e.target.value)}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></Field>
             <Field label="Urgency" required><select className={inputCls} value={f.urgency} onChange={(e) => set('urgency', e.target.value)}><option>Routine</option><option>Urgent</option><option>Critical</option></select></Field>
           </div>
@@ -229,11 +243,11 @@ function SupportTab() {
   const [f, setF] = useState({ category: 'Hospital transport' as TaskCategory, area: me?.area ?? AREAS[0], details: '' })
   const [er, setEr] = useState('')
   const { busy, run } = useSubmit()
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (f.details.trim().length < 10) return setEr('Describe what help you need (at least 10 characters). Do not include medical records.')
     setEr('')
-    run(() => { createTask({ category: f.category, area: f.area, details: f.details.trim() }); toast('success', 'Request posted. Volunteers can now see it.'); setF((p) => ({ ...p, details: '' })) })
+    void run(async () => { await createTask({ category: f.category, area: f.area, details: f.details.trim() }); toast('success', 'Request posted. Volunteers can now see it.'); setF((p) => ({ ...p, details: '' })) })
   }
   const mine = tasks.filter((t) => t.patientId === me?.id)
   return (
@@ -241,7 +255,7 @@ function SupportTab() {
       <Card className="max-w-2xl">
         <h2 className="mb-4 text-lg font-bold text-navy">Ask for community support</h2>
         <form onSubmit={submit} className="space-y-4" noValidate>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Type of help" required><select className={inputCls} value={f.category} onChange={(e) => setF((p) => ({ ...p, category: e.target.value as TaskCategory }))}>{['Hospital transport', 'Medical supplies', 'Elderly care', 'Other support'].map((c) => <option key={c}>{c}</option>)}</select></Field>
             <Field label="Location" required><select className={inputCls} value={f.area} onChange={(e) => setF((p) => ({ ...p, area: e.target.value }))}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></Field>
           </div>
@@ -266,7 +280,7 @@ export default function Assistance({ initialTab }: { initialTab?: Tab }) {
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setParams({ tab: t.id })}
             className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${tab === t.id ? 'border-med bg-med text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-med'}`}>
-            <t.icon size={18} />{t.label}
+            <t.icon size={18} className={t.id === 'blood' ? 'text-red-300' : ''} />{t.label}
           </button>
         ))}
       </div>

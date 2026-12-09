@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, BadgeCheck, CalendarDays, Droplet, HandHeart, HeartPulse, ShieldCheck, Stethoscope } from 'lucide-react'
+import { ArrowRight, BadgeCheck, CalendarDays, Droplet, HandHeart, HeartPulse, ShieldCheck, Stethoscope, Star, Ambulance } from 'lucide-react'
 import { Card, EmergencyNote } from '../components/ui'
 
 const features = [
   { icon: Stethoscope, title: 'Find a doctor', text: 'Search hospitals, clinics and doctors by specialty and area, then request a demo slot.', to: '/explore' },
   { icon: Droplet, title: 'Blood & medical help', text: 'Request blood, medicines or other assistance and track progress.', to: '/blood-requests' },
   { icon: HandHeart, title: 'Volunteer support', text: 'Ask for transport, supplies or elderly care. Volunteers accept and update tasks.', to: '/assistance' },
+  { icon: Star, title: 'Nearby volunteers', text: 'Find available local volunteers and see their community ratings.', to: '/volunteers' },
+  { icon: Ambulance, title: 'Hospital transport', text: 'Request an ambulance or hospital vehicle and track its confirmation.', to: '/transport' },
 ]
 
 export default function Landing() {
@@ -17,10 +19,11 @@ export default function Landing() {
         <p className="mt-4 max-w-2xl text-lg text-blue-100">
           CareBridge helps people book appointments, arrange blood and medical assistance, and get practical help from volunteers.
         </p>
-        <div className="mt-8 flex flex-wrap gap-3">
+        <div className="mt-8 grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
           <Link to="/explore" className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 font-semibold text-navy transition hover:bg-ice"><CalendarDays size={20} />Explore healthcare</Link>
           <Link to="/blood-requests" className="inline-flex items-center gap-2 rounded-lg border border-white/50 px-5 py-3 font-semibold text-white transition hover:bg-white/10"><Droplet size={20} />Request blood or medical help</Link>
-          <Link to="/register" className="inline-flex items-center gap-2 rounded-lg border border-white/50 px-5 py-3 font-semibold text-white transition hover:bg-white/10"><HandHeart size={20} />Volunteer</Link>
+          <Link to="/register" className="inline-flex items-center gap-2 rounded-lg border border-white/50 px-5 py-3 font-semibold text-white transition hover:bg-white/10"><HandHeart size={20} />Volunteer / apply</Link>
+          <Link to="/demo" className="inline-flex items-center gap-2 rounded-lg border border-white/50 px-5 py-3 font-semibold text-white transition hover:bg-white/10"><ShieldCheck size={20} />Judge demo</Link>
         </div>
       </section>
 
@@ -51,10 +54,11 @@ export default function Landing() {
           <EmergencyNote />
           <Card className="bg-ice">
             <h3 className="font-bold text-navy">Try the demo</h3>
-            <p className="mt-1 text-sm text-slate-700">Sign in with the demo accounts listed on the <Link className="font-semibold text-med underline" to="/login">sign-in page</Link> to see the patient, doctor, volunteer and admin views share the same data.</p>
+            <p className="mt-1 text-sm text-slate-700">Open the <Link className="font-semibold text-med underline" to="/demo">Judge Demo hub</Link> to enter each role with one tap, reset sample data, and explore the doctor approval workflow.</p>
           </Card>
         </div>
       </section>
+      <p className="text-center text-sm text-slate-500"><Link to="/admin/login" className="underline">Admin reviewer login</Link></p>
     </div>
   )
 }

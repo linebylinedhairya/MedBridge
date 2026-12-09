@@ -1,0 +1,21 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function doctorOwner(uid) {
+      // The file is stored before the Firestore application batch is committed.
+      // An authenticated user may only upload into their own private UID folder.
+      return signedIn() && request.auth.uid == uid;
+    }
+    function admin() {
+      return signedIn()
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    match /doctor-licenses/{uid}/{fileName} {
+      allow create: if doctorOwner(uid) && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('application/pdf|image/jpeg|image/png');
+      allow get: if admin();
+      allow list, update, delete: if false;
+    }
+  }
+}

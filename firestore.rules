@@ -1,0 +1,154 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function own(uid) { return signedIn() && request.auth.uid == uid; }
+    function admin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    function patient() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'patient';
+    }
+    function volunteer() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'volunteer';
+    }
+
+    match /users/{uid} {
+      allow get: if own(uid) || admin();
+      allow list: if admin();
+      allow create: if own(uid) && request.resource.data.role in ['patient', 'doctor', 'volunteer']
+        && request.resource.data.keys().hasOnly(['id', 'name', 'email', 'role', 'area', 'about']);
+      allow update: if admin() || (own(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'area', 'about']));
+      allow delete: if admin();
+    }
+
+    match /applications/{id} {
+      allow get, list: if admin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn() && id == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'Pending review'
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'doctor';
+      allow update: if admin() || (signedIn() && resource.data.userId == request.auth.uid
+        && resource.data.status == 'Correction requested'
+        && request.resource.data.status == 'Pending review'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminNote']));
+      allow delete: if admin();
+    }
+
+    match /providers/{id} {
+      allow read: if true;
+      allow update: if admin() || (signedIn() && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slots', 'availableDays']));
+      allow create, delete: if admin();
+    }
+    match /donors/{id} {
+      allow read: if true;
+      allow create: if patient() && id == request.auth.uid && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.consent == true;
+      allow update: if admin() || (signedIn() && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['group', 'area', 'available', 'consent', 'alias']));
+      allow delete: if admin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+    }
+    match /volunteers/{uid} {
+      allow read: if true;
+      allow create: if own(uid) && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == 'volunteer';
+      allow update: if admin() || (own(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['about', 'area', 'available']));
+      allow delete: if admin();
+    }
+    match /ratings/{id} {
+      allow read: if signedIn();
+      allow create: if patient() && request.resource.data.patientId == request.auth.uid
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && ((request.resource.data.targetType == 'doctor'
+          && id == 'doctor_' + request.resource.data.appointmentId
+          && get(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.patientId == request.auth.uid
+          && get(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.status == 'Completed'
+          && get(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.providerId == request.resource.data.targetId)
+         || (request.resource.data.targetType == 'volunteer'
+          && id == 'volunteer_' + request.resource.data.taskId
+          && get(/databases/$(database)/documents/tasks/$(request.resource.data.taskId)).data.patientId == request.auth.uid
+          && get(/databases/$(database)/documents/tasks/$(request.resource.data.taskId)).data.status == 'Completed'
+          && get(/databases/$(database)/documents/tasks/$(request.resource.data.taskId)).data.volunteerId == request.resource.data.targetId));
+      allow update, delete: if admin();
+    }
+
+    match /appointments/{id} {
+      allow read: if admin() || (signedIn() &&
+        (resource.data.patientId == request.auth.uid ||
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.providerId == resource.data.providerId));
+      allow create: if patient() && request.resource.data.patientId == request.auth.uid
+        && request.resource.data.status == 'Requested'
+        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.verified == true
+        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.suspended != true;
+      allow update: if admin() || (signedIn() &&
+        ((resource.data.patientId == request.auth.uid && request.resource.data.status == 'Cancelled'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])) ||
+         (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.providerId == resource.data.providerId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'date', 'slot']))));
+      allow delete: if admin();
+    }
+
+    match /assists/{id} {
+      allow read: if admin() || (signedIn() && resource.data.patientId == request.auth.uid);
+      allow create: if patient() && request.resource.data.patientId == request.auth.uid;
+      allow update: if admin() || (signedIn() && resource.data.patientId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['Cancelled', 'Completed']);
+      allow delete: if admin();
+    }
+
+    match /rides/{id} {
+      allow read: if admin() || (signedIn() && resource.data.patientId == request.auth.uid);
+      allow create: if patient() && request.resource.data.patientId == request.auth.uid
+        && request.resource.data.status == 'Requested'
+        && request.resource.data.hospitalName is string
+        && request.resource.data.hospitalName.size() > 2
+        && request.resource.data.kind in ['ambulance', 'hospital vehicle'];
+      allow update: if admin() || (signedIn() && resource.data.patientId == request.auth.uid
+        && request.resource.data.status == 'Cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+      allow delete: if admin();
+    }
+
+    match /tasks/{id} {
+      allow read: if signedIn();
+      allow create: if patient() && request.resource.data.patientId == request.auth.uid
+        && request.resource.data.status == 'Available';
+      allow update: if admin() || (signedIn() && (
+        (resource.data.patientId == request.auth.uid && resource.data.status in ['Available', 'Assigned']
+          && request.resource.data.status == 'Cancelled'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        (volunteer() && resource.data.status == 'Available' && request.resource.data.status == 'Assigned'
+          && request.resource.data.volunteerId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'volunteerId', 'volunteerName', 'updatedAt'])) ||
+        (resource.data.volunteerId == request.auth.uid && resource.data.status == 'Assigned'
+          && request.resource.data.status == 'In progress'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        (resource.data.volunteerId == request.auth.uid && resource.data.status == 'In progress'
+          && request.resource.data.status == 'Completed'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        (resource.data.volunteerId == request.auth.uid && resource.data.status in ['Assigned', 'In progress']
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['progressNote', 'updatedAt']))
+      ));
+      allow delete: if admin() || (signedIn() && resource.data.patientId == request.auth.uid && resource.data.status == 'Available');
+    }
+
+    match /notices/{id} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow create, delete: if admin();
+    }
+    match /auditLogs/{id} {
+      allow read, write: if admin();
+    }
+  }
+}
