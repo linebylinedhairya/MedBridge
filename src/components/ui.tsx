@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { CircleCheck, Info, LoaderCircle, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { useStore } from '../lib/store'
+import { useI18n } from '../lib/i18n'
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'secondary' | 'danger' | 'ghost'
@@ -56,13 +57,14 @@ export function statusTone(s: string): keyof typeof chipColors {
   if (['Requested', 'Pending review', 'Submitted', 'Received', 'Available', 'Urgent', 'Correction requested'].includes(s)) return 'amber'
   return 'blue'
 }
-export const StatusChip = ({ status }: { status: string }) => <Chip tone={statusTone(status)}>{status}</Chip>
+export const StatusChip = ({ status }: { status: string }) => { const { t } = useI18n(); return <Chip tone={statusTone(status)}>{t(status)}</Chip> }
 
 export function DemoBanner() {
   const { mode } = useStore()
+  const { t } = useI18n()
   return (
     <div className="bg-amber-50 border-b border-amber-200 text-amber-900 text-xs sm:text-sm px-4 py-2 text-center" role="note">
-      {mode === 'demo' ? <><strong>Judge demo:</strong> providers, donors, slots and tasks are fictional sample data saved in this browser.</> : <><strong>Firebase account:</strong> records are shared through Firebase; donor examples and available appointment slots may be sample data.</>}
+      {mode === 'demo' ? <><strong>{t('Judge demo: providers, donors, slots and tasks are fictional sample data saved in this browser.').split(':')[0]}:</strong>{t('Judge demo: providers, donors, slots and tasks are fictional sample data saved in this browser.').split(':').slice(1).join(':')}</> : <><strong>{t('Firebase account: records are shared through Firebase; donor examples and available appointment slots may be sample data.').split(':')[0]}:</strong>{t('Firebase account: records are shared through Firebase; donor examples and available appointment slots may be sample data.').split(':').slice(1).join(':')}</>}
     </div>
   )
 }
@@ -82,11 +84,12 @@ export function Field({ label, required, hint, error, children }: { label: strin
 export const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm transition focus:border-med focus:outline-none focus:ring-2 focus:ring-med/30 disabled:bg-slate-100'
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+  const { t } = useI18n()
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold text-navy sm:text-3xl">{title}</h1>
-        {subtitle && <p className="mt-1 max-w-2xl text-slate-600">{subtitle}</p>}
+        <h1 className="text-2xl font-bold text-navy sm:text-3xl">{t(title)}</h1>
+        {subtitle && <p className="mt-1 max-w-2xl text-slate-600">{t(subtitle)}</p>}
       </div>
       {action}
     </div>
@@ -94,11 +97,12 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 }
 
 export function Empty({ icon: Icon, title, text, action }: { icon: LucideIcon; title: string; text?: string; action?: ReactNode }) {
+  const { t } = useI18n()
   return (
     <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
       <Icon size={40} className="mx-auto text-slate-400" aria-hidden />
-      <h3 className="mt-3 font-semibold text-navy">{title}</h3>
-      {text && <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">{text}</p>}
+      <h3 className="mt-3 font-semibold text-navy">{t(title)}</h3>
+      {text && <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">{t(text)}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   )

@@ -12,6 +12,8 @@ import GuidedTour from './GuidedTour'
 import { useI18n } from '../lib/i18n'
 
 interface NavItem { to: string; label: string; icon: LucideIcon }
+const navKey: Record<string, string> = { Dashboard: 'dashboard', Explore: 'explore', Volunteers: 'volunteers', Appointments: 'appointments', Transport: 'transport', 'Get help': 'getHelp', Tasks: 'tasks', Verification: 'verification' }
+const navText = (label: string, t: (key: string) => string) => t(navKey[label] ?? label)
 
 const navFor = (role: Role | undefined): NavItem[] => {
   const pub: NavItem[] = [{ to: '/explore', label: 'Explore', icon: Search }]
@@ -127,7 +129,7 @@ export function Shell() {
             <span className="text-lg font-bold">MedBridge</span>
           </Link>
           <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Main">
-            {items.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={18} />{({ Dashboard: t('dashboard'), Explore: t('explore'), Volunteers: t('volunteers'), Appointments: t('appointments'), Transport: t('transport'), 'Get help': t('getHelp'), Tasks: t('tasks'), Verification: t('verification') } as Record<string, string>)[i.label] ?? i.label}</NavLink>)}
+            {items.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={18} />{navText(i.label, t)}</NavLink>)}
           </nav>
           <div className="ml-auto flex items-center gap-1">
             <label className="sr-only" htmlFor="carebridge-language">{t('language')}</label>
@@ -147,7 +149,7 @@ export function Shell() {
         </div>
         {menu && (
           <nav className="fade-up border-t border-slate-100 bg-white px-4 py-2 md:hidden" aria-label="Mobile">
-            {items.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={20} />{i.label}</NavLink>)}
+            {items.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={20} />{navText(i.label, t)}</NavLink>)}
           </nav>
         )}
       </header>
@@ -176,7 +178,7 @@ const adminNav: NavItem[] = [
 
 export function AdminShell() {
   const { logout } = useStore()
-  const { language, setLanguage, largeText, setLargeText } = useI18n()
+  const { language, setLanguage, largeText, setLargeText, t } = useI18n()
   const nav = useNavigate()
   const link = ({ isActive }: { isActive: boolean }) =>
     `interactive-control flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-white text-navy' : 'text-violet-100 hover:bg-white/10'}`
@@ -189,12 +191,12 @@ export function AdminShell() {
             <ShieldCheck size={24} /><span className="font-bold">MedBridge Admin</span>
             <button onClick={() => { logout(); nav('/admin/login') }} aria-label="Sign out" className="ml-auto rounded-lg p-2 text-blue-100 hover:bg-white/10 md:hidden"><LogOut size={20} /></button>
           </div>
-          <label className="mb-3 block px-2 text-xs text-blue-100">Language<select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'hi' | 'mr')} className="mt-1 w-full rounded-lg border border-white/20 bg-white p-2 text-sm text-navy"><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></label>
-          <label className="mb-3 flex items-center justify-between gap-2 px-2 text-xs text-blue-100"><span>Larger text</span><input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} aria-label="Larger text" /></label>
+          <label className="mb-3 block px-2 text-xs text-blue-100">{t('Language')}<select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'hi' | 'mr')} className="mt-1 w-full rounded-lg border border-white/20 bg-white p-2 text-sm text-navy"><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></label>
+          <label className="mb-3 flex items-center justify-between gap-2 px-2 text-xs text-blue-100"><span>{t('Larger text')}</span><input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} aria-label={t('Larger text')} /></label>
           <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Admin">
-            {adminNav.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={18} />{i.label}</NavLink>)}
+            {adminNav.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={18} />{t(i.label)}</NavLink>)}
           </nav>
-          <button onClick={() => { logout(); nav('/admin/login') }} className="mt-6 hidden w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-100 hover:bg-white/10 md:flex"><LogOut size={18} />Sign out</button>
+          <button onClick={() => { logout(); nav('/admin/login') }} className="mt-6 hidden w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-100 hover:bg-white/10 md:flex"><LogOut size={18} />{t('Sign out')}</button>
         </aside>
         <main className="min-w-0 flex-1 p-4 sm:p-8 fade-up"><Outlet /></main>
       </div>
