@@ -18,7 +18,7 @@ The Firebase config is public web-app configuration. Keep `.env.local` on your c
 
 Open `/demo` (or click **Judge demo** on the home page) to use the patient, approved doctor, volunteer and admin demo accounts. The sample data is saved only in that browser. The hub can reset it or return to Firebase sign-in.
 
-New signed-in users are shown a role-specific guided tour once. Visitors can start the tour from the home page; anyone can replay it with the floating **Guided tour** button.
+New signed-in users are shown a role-specific guided tour once. Visitors can start the tour from the home page; anyone can replay it with the floating **Guided tour** button. Choose English, Hindi or Marathi from the header. The profile menu also includes a saved larger-text setting, and keyboard users can use the skip-to-content link and visible focus outlines.
 
 | Role | Email | Password |
 |---|---|---|
@@ -33,7 +33,7 @@ New signed-in users are shown a role-specific guided tour once. Visitors can sta
 2. Copy `.env.example` to `.env.local` and fill in the Firebase web app configuration.
 3. Deploy the included Firestore rules: install Firebase CLI, run `firebase login`, then `firebase deploy --only firestore:rules` from this folder.
 4. Create the first admin in Firebase Console > Authentication. Copy that account's UID, then create `users/{UID}` in Firestore with fields `id` (string, same UID), `name` (string), `email` (string), and `role` (string: `admin`). This one-time owner setup is required because public registration cannot create admins.
-5. The GitHub Pages workflow uses the provided Firebase web configuration by default; optional `VITE_FIREBASE_*` repository Actions variables can override it. These browser configuration values are public; never add a Firebase service-account key to the browser app.
+5. The GitHub Pages Actions workflow builds and publishes `dist` using the provided Firebase web configuration by default; optional `VITE_FIREBASE_*` repository Actions variables can override it. These browser configuration values are public; never add a Firebase service-account key to the browser app. Pages is configured to use this workflow instead of publishing the raw source branch.
 6. In Firebase Authentication > Settings > Authorized domains, add the GitHub Pages host (for example `linebylinedhairya.github.io`).
 7. License uploads use Cloud Storage. Firebase currently requires the project to use the Blaze pay-as-you-go plan for Storage. Review its billing settings before enabling it. After Storage is enabled, run `firebase deploy --only storage` as well as `firebase deploy --only firestore:rules`.
 
@@ -54,6 +54,7 @@ Deploy the site over HTTPS (GitHub Pages provides HTTPS), then use the floating 
 - Blood donors submit their group, locality, issuing blood-bank details and a donor-card or blood-group proof document. Applications remain private and unavailable in matching until an admin approves them. Admin review is at `/admin/donor-verification`.
 - Doctors can mark themselves unavailable. Future active appointments are flagged as disrupted; patients see a dashboard alert and can choose another verified provider and open slot. Rebooking releases the old active booking. Admins can review the scenario in `/admin/response` (Wakanda Medical Response System).
 - Patient: request an ambulance or hospital vehicle from a selected hospital; admins track hospital confirmation and dispatch status.
+- Notifications appear in the bell menu for appointment changes, doctor disruptions, donor review decisions and volunteer task progress. Volunteers can be filtered by rating, the donor directory by availability, and admin queues by application status, urgency and disrupted appointment status.
 
 ## Prototype limits
 

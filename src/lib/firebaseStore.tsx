@@ -18,6 +18,7 @@ import { firebaseAuth, firebaseStorage, firestore } from './firebase'
 const nowIso = () => new Date().toISOString()
 const uid = (prefix: string) => `${prefix}-${crypto.randomUUID()}`
 const message = (e: unknown) => e instanceof Error ? e.message : 'Something went wrong. Please try again.'
+const notice = (id: string, userId: string, text: string, relatedType: NonNullable<Notice['relatedType']>, relatedId: string): Notice => ({ id, userId, text, at: nowIso(), read: false, relatedType, relatedId })
 const emptyDB = (): DB => ({
   users: [], providers: [], donors: seedDonors, appointments: [], assists: [], tasks: [], applications: [], audit: [], notices: [], volunteers: [], ratings: [], rides: [], sessionId: null,
 })
@@ -226,11 +227,21 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
             status: 'Requested', createdAt: nowIso(),
           }
           tx.set(ref, appointment)
+          const noticeId = uid('notice')
+          tx.set(doc(db, 'notices', noticeId), notice(noticeId, me.id, `Your appointment request with ${provider.name} for ${values.date} at ${values.slot} was submitted.`, 'appointment', id))
         })
         return null
       } catch (error) { return message(error) }
     },
-    setAppointmentStatus: async (id, status, patch) => { await updateDoc(doc(db, 'appointments', id), { status, ...patch }) },
+    setAppointmentStatus: async (id, status, patch) => {
+      const appointment = state.appointments.find((item) => item.id === id)
+      if (!appointment) throw new Error('Appointment not found.')
+      const batch = writeBatch(db)
+      batch.update(doc(db, 'appointments', id), { status, ...patch })
+      const noticeId = uid('notice')
+      batch.set(doc(db, 'notices', noticeId), notice(noticeId, appointment.patientId, `Your appointment with ${appointment.providerName} is now ${status}.`, 'appointment', id))
+      await batch.commit()
+    },
     createAssist: async (values) => {
       if (!me) throw new Error('Sign in before submitting a request.')
       const matches = values.type === 'blood' && values.group ? matchDonors(values.group, values.area).map((d) => d.id) : undefined
@@ -241,7 +252,15 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
       const ref = await addDoc(collection(db, 'assists'), request)
       return { ...request, id: ref.id }
     },
-    setAssistStatus: async (id, status) => { await updateDoc(doc(db, 'assists', id), { status }) },
+    setAssistStatus: async (id, status) => {
+      const request = state.assists.find((item) => item.id === id)
+      if (!request) throw new Error('Request not found.')
+      const batch = writeBatch(db)
+      batch.update(doc(db, 'assists', id), { status })
+      const noticeId = uid('notice')
+      batch.set(doc(db, 'notices', noticeId), notice(noticeId, request.patientId, `Your ${request.type} request status changed to ${status}.`, 'request', id))
+      await batch.commit()
+    },
     createTask: async (values) => {
       if (!me || me.role !== 'patient') throw new Error('Sign in as a patient to request support.')
       await addDoc(collection(db, 'tasks'), { ...values, patientId: me.id, patientName: 'Patient', status: 'Available', createdAt: nowIso(), updatedAt: nowIso() })
@@ -264,6 +283,9 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
           if (action === 'accept') { changes.volunteerId = me.id; changes.volunteerName = me.name }
           if (note) changes.progressNote = note
           tx.update(ref, changes)
+          const noticeId = uid('notice')
+          const messageText = action === 'update' ? `Volunteer update on your ${task.category.toLowerCase()} request: ${note ?? 'Progress updated.'}` : `Your ${task.category.toLowerCase()} request is now ${next[action]}.`
+          tx.set(doc(db, 'notices', noticeId), notice(noticeId, task.patientId, messageText, 'task', id))
         })
         return null
       } catch (error) { return message(error) }
@@ -280,6 +302,7 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
       if (!app) throw new Error('Doctor application not found.')
       const batch = writeBatch(db)
       batch.update(doc(db, 'applications', id), { status, adminNote: note })
+      if (app.userId) { const noticeId = uid('notice'); batch.set(doc(db, 'notices', noticeId), notice(noticeId, app.userId, `Your doctor application status is ${status}.${note ? ` Reviewer note: ${note}` : ''}`, 'application', id)) }
       if (status === 'Approved' && app.userId) {
         const providerId = uid('provider')
         const provider: Provider & { ownerUid: string } = {
@@ -320,6 +343,8 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
       if (!donor) throw new Error('Donor application not found.')
       const batch = writeBatch(db)
       batch.update(doc(db, 'donorApplications', id), { verificationStatus: status, available: status === 'Approved', reviewNote: note })
+      const noticeId = uid('notice')
+      batch.set(doc(db, 'notices', noticeId), notice(noticeId, donor.ownerUid ?? id, `Your donor application was ${status.toLowerCase()}.${note ? ` Reviewer note: ${note}` : ''}`, 'donor', id))
       if (status === 'Approved') batch.set(doc(db, 'donors', id), { id, ownerUid: donor.ownerUid, alias: donor.alias, group: donor.group, area: donor.area, available: true, consent: donor.consent, verificationStatus: 'Approved' })
       else batch.delete(doc(db, 'donors', id))
       const log: AuditLog = { id: uid('log'), actor: me.name, action: `Blood donor ${status.toLowerCase()}`, target: `${donor.alias} (${id})`, at: nowIso() }
@@ -353,7 +378,11 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
       const active = state.appointments.filter((a) => a.providerId === me.providerId && a.date >= new Date().toISOString().slice(0, 10) && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status))
       const batch = writeBatch(db)
       batch.update(providerRef, { available })
-      if (!available) active.forEach((a) => batch.update(doc(db, 'appointments', a.id), { status: 'Disrupted', disruptedFromProviderId: a.providerId, disruptedFromProviderName: a.providerName }))
+      if (!available) active.forEach((a) => {
+        batch.update(doc(db, 'appointments', a.id), { status: 'Disrupted', disruptedFromProviderId: a.providerId, disruptedFromProviderName: a.providerName })
+        const noticeId = uid('notice')
+        batch.set(doc(db, 'notices', noticeId), notice(noticeId, a.patientId, `Your appointment with ${a.providerName} is disrupted because the doctor is unavailable. Please choose another provider or slot.`, 'appointment', a.id))
+      })
       await batch.commit()
       return available ? 0 : active.length
     },
@@ -373,6 +402,8 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
         if (newSnap.exists()) throw new Error('That slot was just taken. Choose another.')
         tx.delete(oldRef)
         tx.set(newRef, { ...oldSnap.data(), id: newId, providerId, providerName: provider.name, date, slot, status: 'Rescheduled' })
+        const noticeId = uid('notice')
+        tx.set(doc(db, 'notices', noticeId), notice(noticeId, me.id, `Your replacement appointment is booked with ${provider.name} on ${date} at ${slot}.`, 'appointment', newId))
       })
     },
     submitRating: async (values) => {

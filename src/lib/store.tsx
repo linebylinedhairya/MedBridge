@@ -283,7 +283,13 @@ export function DemoStoreProvider({ children, firebaseAvailable = false }: { chi
     },
     reviewDonor: (id, status, note) => {
       if (me?.role !== 'admin') throw new Error('Only an admin can review donor applications.')
-      setDb((d) => ({ ...d, donors: d.donors.map((donor) => donor.id === id ? { ...donor, verificationStatus: status, available: status === 'Approved', reviewNote: note } : donor), audit: [{ id: uid('log'), actor: me.name, action: `Blood donor ${status.toLowerCase()}`, target: id, at: nowIso() }, ...d.audit] }))
+      setDb((d) => {
+        const donor = d.donors.find((item) => item.id === id)
+        if (!donor) return d
+        let next: DB = { ...d, donors: d.donors.map((item) => item.id === id ? { ...item, verificationStatus: status, available: status === 'Approved', reviewNote: note } : item), audit: [{ id: uid('log'), actor: me.name, action: `Blood donor ${status.toLowerCase()}`, target: id, at: nowIso() }, ...d.audit] }
+        if (donor.ownerUid) next = notify(next, donor.ownerUid, `Your donor application was ${status.toLowerCase()}.${note ? ` Reviewer note: ${note}` : ''}`)
+        return next
+      })
     },
     downloadDonorProof: async (donorId) => { const donor = db.donors.find((item) => item.id === donorId); if (!donor?.proofFileName) throw new Error('No sample proof document is attached.') },
     setDonorAvailability: (available) => {

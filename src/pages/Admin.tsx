@@ -70,22 +70,23 @@ function ApplicationCard({ a }: { a: DoctorApplication }) {
 
 export function AdminVerification() {
   const { applications } = useStore()
+  const [filter, setFilter] = useState('pending')
   const pending = applications.filter((a) => ['Submitted', 'Pending review', 'Under review', 'Correction requested'].includes(a.status))
   const done = applications.filter((a) => !pending.includes(a))
+  const filtered = filter === 'all' ? applications : filter === 'reviewed' ? done : filter === 'under-review' ? pending.filter((a) => a.status === 'Under review') : pending.filter((a) => a.status !== 'Under review')
   return (
     <div>
       <PageHeader title="Doctor verification" subtitle="Only an admin can approve, reject, request corrections or suspend. Every action is logged." />
-      <h2 className="mb-3 font-bold text-navy">Needs attention</h2>
-      {pending.length === 0 ? <Empty icon={BadgeCheck} title="No pending applications" text="New doctor registrations will appear here." /> : <div className="space-y-4">{pending.map((a) => <ApplicationCard key={a.id} a={a} />)}</div>}
-      {done.length > 0 && <><h2 className="mb-3 mt-8 font-bold text-navy">Reviewed</h2><div className="space-y-4">{done.map((a) => <ApplicationCard key={a.id} a={a} />)}</div></>}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold text-navy">Doctor applications · {filtered.length}</h2><label className="flex items-center gap-2 text-sm">Filter applications<select className={inputCls} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="pending">Pending review</option><option value="under-review">Under review</option><option value="reviewed">Reviewed</option><option value="all">All statuses</option></select></label></div>
+      {filtered.length === 0 ? <Empty icon={BadgeCheck} title="No applications in this filter" text="Change the status filter or wait for a new application." /> : <div className="space-y-4">{filtered.map((a) => <ApplicationCard key={a.id} a={a} />)}</div>}
     </div>
   )
 }
 
 export function AdminDonors() {
   const { donors, reviewDonor, downloadDonorProof, toast } = useStore()
-  const pending = donors.filter((donor) => donor.verificationStatus === 'Pending review')
-  const reviewed = donors.filter((donor) => donor.verificationStatus !== 'Pending review')
+  const [filter, setFilter] = useState('pending')
+  const filtered = donors.filter((donor) => filter === 'all' || donor.verificationStatus === (filter === 'pending' ? 'Pending review' : filter))
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const decide = async (donorId: string, status: 'Approved' | 'Rejected') => {
@@ -101,17 +102,20 @@ export function AdminDonors() {
   </Card>
   return <div><PageHeader title="Blood donor verification" subtitle="Review the donor’s proof and supplied blood-bank details before approving a public listing." />
     <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><strong>Human review required:</strong> verify documents and issuing-centre details through appropriate channels. App approval is not medical eligibility or a substitute for a licensed blood bank’s screening and crossmatch.</div>
-    <h2 className="mb-3 font-bold text-navy">Needs review · {pending.length}</h2>{pending.length ? <div className="space-y-4">{pending.map(card)}</div> : <Empty icon={Droplet} title="No donor applications pending" text="New donor applications will appear here." />}
-    {reviewed.length > 0 && <><h2 className="mb-3 mt-8 font-bold text-navy">Reviewed</h2><div className="space-y-4">{reviewed.map(card)}</div></>}
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold text-navy">Donor applications · {filtered.length}</h2><label className="flex items-center gap-2 text-sm">Filter status<select className={inputCls} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="pending">Pending review</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option><option value="all">All statuses</option></select></label></div>
+    {filtered.length ? <div className="space-y-4">{filtered.map(card)}</div> : <Empty icon={Droplet} title="No donor applications in this filter" text="Choose another status or wait for a new application." />}
   </div>
 }
 
 export function AdminResponse() {
   const { providers, appointments, assists, volunteers, applications, donors } = useStore()
+  const [urgencyFilter, setUrgencyFilter] = useState('all')
+  const [appointmentFilter, setAppointmentFilter] = useState('disrupted')
   const available = providers.filter((p) => p.kind === 'doctor' && p.verified && !p.suspended && p.available !== false)
   const disrupted = appointments.filter((a) => a.status === 'Disrupted')
+  const visibleAppointments = appointments.filter((a) => appointmentFilter === 'all' ? ['Disrupted', 'Rescheduled'].includes(a.status) : a.status === appointmentFilter)
   const recovered = appointments.filter((a) => a.status === 'Rescheduled' && a.disruptedFromProviderId)
-  const openAssists = assists.filter((a) => !['Completed', 'Cancelled'].includes(a.status))
+  const openAssists = assists.filter((a) => !['Completed', 'Cancelled'].includes(a.status) && (urgencyFilter === 'all' || a.urgency !== 'Routine'))
   const onCall = volunteers.filter((v) => v.available)
   const pendingAdmin = donors.filter((d) => d.verificationStatus === 'Pending review').length + applications.filter((a) => ['Submitted', 'Pending review', 'Under review'].includes(a.status)).length
   const attention = disrupted.length + openAssists.filter((a) => a.urgency === 'Critical').length + pendingAdmin
@@ -124,9 +128,9 @@ export function AdminResponse() {
   return <div><PageHeader title="Wakanda Medical Response System" subtitle="Live operational view for the simulated disruption scenario." />
     <div className={`mb-5 flex items-start gap-3 rounded-xl border p-4 ${attention ? 'border-red-200 bg-red-50 text-red-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}><AlertTriangle className="mt-0.5 shrink-0" size={20} /><div><strong>{attention ? `${attention} item${attention === 1 ? '' : 's'} need administrative attention` : 'No urgent disruption requires attention'}</strong><p className="mt-1 text-sm">Doctor outages, urgent medical requests and community support are summarized below.</p></div></div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{stats.map((item) => <Card key={item.label}><item.icon className="text-med" size={22} /><p className="mt-2 text-3xl font-bold text-navy">{item.count}</p><p className="text-sm text-slate-600">{item.label}</p></Card>)}</div>
-    <div className="mt-7 grid gap-6 xl:grid-cols-2"><section><h2 className="mb-3 font-bold text-navy">Available healthcare professionals · {available.length}</h2><Card className="mb-5">{available.length ? <ul className="divide-y divide-slate-100">{available.map((p) => <li key={p.id} className="flex justify-between gap-3 py-2 text-sm"><span className="font-semibold text-navy">{p.name}<span className="block font-normal text-slate-600">{p.specialty ?? 'Healthcare'} · {p.area}</span></span><StatusChip status="Available" /></li>)}</ul> : <p className="text-sm text-slate-600">No verified doctors are available.</p>}</Card><h2 className="mb-3 font-bold text-navy">Disrupted appointments · {disrupted.length}</h2>{disrupted.length ? <div className="space-y-3">{disrupted.map((a) => <Card key={a.id} className="border-red-200"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold text-navy">{a.patientName}</p><p className="text-sm text-slate-600">{a.disruptedFromProviderName ?? a.providerName} · {a.date} at {a.slot}</p></div><StatusChip status={a.status} /></div></Card>)}</div> : <Empty icon={CalendarDays} title="No appointments awaiting replacement" />}
+    <div className="mt-7 grid gap-6 xl:grid-cols-2"><section><h2 className="mb-3 font-bold text-navy">Available healthcare professionals · {available.length}</h2><Card className="mb-5">{available.length ? <ul className="divide-y divide-slate-100">{available.map((p) => <li key={p.id} className="flex justify-between gap-3 py-2 text-sm"><span className="font-semibold text-navy">{p.name}<span className="block font-normal text-slate-600">{p.specialty ?? 'Healthcare'} · {p.area}</span></span><StatusChip status="Available" /></li>)}</ul> : <p className="text-sm text-slate-600">No verified doctors are available.</p>}</Card><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-navy">Disrupted appointments · {visibleAppointments.length}</h2><select className={inputCls} aria-label="Filter disrupted appointments" value={appointmentFilter} onChange={(e) => setAppointmentFilter(e.target.value)}><option value="Disrupted">Needs replacement</option><option value="all">Disrupted and rescheduled</option></select></div>{visibleAppointments.length ? <div className="space-y-3">{visibleAppointments.map((a) => <Card key={a.id} className={a.status === 'Disrupted' ? 'border-red-200' : 'border-emerald-200'}><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold text-navy">{a.patientName}</p><p className="text-sm text-slate-600">{a.disruptedFromProviderName ?? a.providerName} · {a.date} at {a.slot}</p></div><StatusChip status={a.status} /></div></Card>)}</div> : <Empty icon={CalendarDays} title="No appointments in this filter" />}
       <Card className="mt-3 bg-emerald-50"><p className="font-semibold text-emerald-900">Recovered appointments: {recovered.length}</p><p className="text-sm text-emerald-800">Rebooking replaces the disrupted booking; the old slot is released.</p></Card></section>
-      <section><h2 className="mb-3 font-bold text-navy">Pending medical assistance · {openAssists.length}</h2>{openAssists.length ? <div className="space-y-3">{openAssists.map((r) => <Card key={r.id}><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold capitalize text-navy">{r.type} · {r.patientName}</p><p className="text-sm text-slate-600">{r.area} · {r.urgency}</p></div><StatusChip status={r.status} /></div></Card>)}</div> : <Empty icon={ClipboardList} title="No pending medical requests" />}
+      <section><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-navy">Medical assistance · {openAssists.length}</h2><select className={inputCls} aria-label="Filter medical requests by urgency" value={urgencyFilter} onChange={(e) => setUrgencyFilter(e.target.value)}><option value="all">All open urgency levels</option><option value="urgent">Urgent and critical only</option></select></div>{openAssists.length ? <div className="space-y-3">{openAssists.map((r) => <Card key={r.id}><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold capitalize text-navy">{r.type} · {r.patientName}</p><p className="text-sm text-slate-600">{r.area} · {r.urgency}</p></div><StatusChip status={r.status} /></div></Card>)}</div> : <Empty icon={ClipboardList} title="No requests in this filter" />}
       <h2 className="mb-3 mt-6 font-bold text-navy">Available volunteers · {onCall.length}</h2><Card>{onCall.length ? <ul className="divide-y divide-slate-100">{onCall.map((v) => <li key={v.id} className="flex justify-between py-2 text-sm"><span className="font-semibold text-navy">{v.name}</span><span className="text-slate-600">{v.area} · ★ {v.rating.toFixed(1)}</span></li>)}</ul> : <p className="text-sm text-slate-600">No volunteers currently available.</p>}</Card></section></div>
   </div>
 }

@@ -4,6 +4,7 @@ import { HashRouter } from 'react-router-dom'
 import './index.css'
 import App from './App'
 import { StoreProvider } from './lib/storeProvider'
+import { I18nProvider } from './lib/i18n'
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
@@ -13,10 +14,6 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <StoreProvider>
-      <HashRouter>
-        <App />
-      </HashRouter>
-    </StoreProvider>
+    <I18nProvider><StoreProvider><HashRouter><App /></HashRouter></StoreProvider></I18nProvider>
   </StrictMode>,
 )

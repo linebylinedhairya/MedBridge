@@ -177,4 +177,6 @@ export interface Notice {
   text: string
   at: string
   read: boolean
+  relatedType?: 'appointment' | 'task' | 'donor' | 'application' | 'request'
+  relatedId?: string
 }
