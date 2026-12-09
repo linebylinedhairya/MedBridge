@@ -15,6 +15,42 @@ html[data-text-size='large'] { font-size: 112.5%; }
 html[data-text-size='large'] :where(input, textarea, select, button) { font-size: max(1em, 16px); }
 body { @apply text-slate-800 antialiased; background: #f8f7fc; font-family: var(--font-sans); }
 
+html[data-theme='dark'] { color-scheme: dark; }
+html[data-theme='dark'] body { background: #110e19; color: #e8e3f1; }
+html[data-theme='dark'] .bg-white,
+html[data-theme='dark'] [class~='bg-white/95'] { background-color: #1c1728 !important; }
+html[data-theme='dark'] .bg-slate-50,
+html[data-theme='dark'] [class~='hover:bg-slate-50']:hover { background-color: #211b2e !important; }
+html[data-theme='dark'] .bg-slate-100 { background-color: #2a2338 !important; }
+html[data-theme='dark'] .bg-ice,
+html[data-theme='dark'] .bg-violet-50 { background-color: #302444 !important; }
+html[data-theme='dark'] .text-navy { color: #f0eafa !important; }
+html[data-theme='dark'] .text-slate-800,
+html[data-theme='dark'] .text-slate-700 { color: #e1dbea !important; }
+html[data-theme='dark'] .text-slate-600,
+html[data-theme='dark'] .text-slate-500 { color: #b8aec9 !important; }
+html[data-theme='dark'] .text-slate-400 { color: #968ba9 !important; }
+html[data-theme='dark'] .border-slate-100,
+html[data-theme='dark'] .border-slate-200,
+html[data-theme='dark'] .border-slate-300,
+html[data-theme='dark'] .border-violet-100 { border-color: #3a304c !important; }
+html[data-theme='dark'] .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #3a304c !important; }
+html[data-theme='dark'] input:not([type='checkbox']):not([type='radio']),
+html[data-theme='dark'] textarea,
+html[data-theme='dark'] select { background-color: #211b2e; color: #f0eafa; border-color: #4a3e60; color-scheme: dark; }
+html[data-theme='dark'] input::placeholder,
+html[data-theme='dark'] textarea::placeholder { color: #a99dbb; }
+html[data-theme='dark'] .bg-amber-50 { background-color: #382b1c !important; }
+html[data-theme='dark'] .text-amber-900,
+html[data-theme='dark'] .text-amber-800 { color: #f4d49c !important; }
+html[data-theme='dark'] .bg-red-50 { background-color: #3a202a !important; }
+html[data-theme='dark'] .text-red-900,
+html[data-theme='dark'] .text-red-800 { color: #ffc6cd !important; }
+html[data-theme='dark'] .bg-emerald-50,
+html[data-theme='dark'] .bg-green-50 { background-color: #18352e !important; }
+html[data-theme='dark'] .text-emerald-900,
+html[data-theme='dark'] .text-green-900 { color: #b9f2d5 !important; }
+
 :focus-visible { outline: 3px solid #805bd4; outline-offset: 3px; border-radius: 6px; }
 
 .wakanda-hero {

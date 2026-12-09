@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Bell, BadgeCheck, CalendarDays, ClipboardList, Droplet, HandHeart, HeartPulse, House, LogOut, Menu, Search,
+  Bell, BadgeCheck, CalendarDays, ClipboardList, Droplet, HandHeart, HeartPulse, House, LogOut, Menu, Search, Moon, Sun,
   ShieldCheck, Stethoscope, UserRound, Users, X, Hospital, type LucideIcon,
 } from 'lucide-react'
 import { useStore } from '../lib/store'
@@ -10,6 +10,7 @@ import { DemoBanner, Toasts } from './ui'
 import InstallPrompt from './InstallPrompt'
 import GuidedTour from './GuidedTour'
 import { useI18n } from '../lib/i18n'
+import { useTheme } from '../lib/theme'
 
 interface NavItem { to: string; label: string; icon: LucideIcon }
 const navKey: Record<string, string> = { Dashboard: 'dashboard', Explore: 'explore', Volunteers: 'volunteers', Appointments: 'appointments', Transport: 'transport', 'Get help': 'getHelp', Tasks: 'tasks', Verification: 'verification' }
@@ -19,7 +20,7 @@ const quickNavFor = (role: Role | undefined): NavItem[] => {
   const all = navFor(role)
   const preferred = role === 'patient' ? ['/patient/dashboard', '/explore', '/appointments', '/assistance']
     : role === 'doctor' ? ['/doctor/dashboard', '/doctor/verification']
-      : role === 'volunteer' ? ['/volunteer/dashboard', '/explore']
+    : role === 'volunteer' ? ['/volunteer/dashboard', '/volunteers', '/explore']
         : ['/explore', '/assistance', '/volunteers', '/volunteer/dashboard']
   return preferred.map((path) => all.find((item) => item.to === path)).filter((item): item is NavItem => Boolean(item))
 }
@@ -34,7 +35,7 @@ const navFor = (role: Role | undefined): NavItem[] => {
     { to: '/transport', label: 'Transport', icon: Hospital },
     { to: '/assistance', label: 'Get help', icon: HeartPulse },
   ]
-  if (role === 'volunteer') return [{ to: '/volunteer/dashboard', label: 'Tasks', icon: HandHeart }, ...pub]
+  if (role === 'volunteer') return [{ to: '/volunteer/dashboard', label: 'Tasks', icon: HandHeart }, { to: '/volunteers', label: 'Volunteers', icon: Users }, ...pub]
   if (role === 'doctor') return [
     { to: '/doctor/dashboard', label: 'Appointments', icon: CalendarDays },
     { to: '/doctor/verification', label: 'Verification', icon: BadgeCheck },
@@ -122,6 +123,7 @@ function ProfileMenu() {
 export function Shell() {
   const { me } = useStore()
   const { t, language, setLanguage } = useI18n()
+  const { theme, toggleTheme } = useTheme()
   const [menu, setMenu] = useState(false)
   const loc = useLocation()
   useEffect(() => setMenu(false), [loc.pathname])
@@ -142,6 +144,9 @@ export function Shell() {
             {items.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon size={18} />{navText(i.label, t)}</NavLink>)}
           </nav>
           <div className="ml-auto flex items-center gap-1">
+            <button type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? t('Switch to light mode') : t('Switch to dark mode')} title={theme === 'dark' ? t('Light mode') : t('Dark mode')} className="rounded-lg p-2 text-navy hover:bg-ice">
+              {theme === 'dark' ? <Sun size={20} aria-hidden /> : <Moon size={20} aria-hidden />}
+            </button>
             <label className="sr-only" htmlFor="carebridge-language">{t('language')}</label>
             <select id="carebridge-language" value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'hi' | 'mr')} className="interactive-control rounded-lg border border-violet-100 bg-white px-2 py-2 text-xs font-semibold text-navy" aria-label={t('language')}>
               <option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option>
@@ -194,6 +199,7 @@ const adminNav: NavItem[] = [
 export function AdminShell() {
   const { logout } = useStore()
   const { language, setLanguage, largeText, setLargeText, t } = useI18n()
+  const { theme, toggleTheme } = useTheme()
   const nav = useNavigate()
   const link = ({ isActive }: { isActive: boolean }) =>
     `interactive-control flex min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'bg-white text-navy' : 'text-violet-100 hover:bg-white/10'}`
@@ -208,6 +214,9 @@ export function AdminShell() {
           </div>
           <label className="mb-3 block px-2 text-xs text-blue-100">{t('Language')}<select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'hi' | 'mr')} className="mt-1 w-full rounded-lg border border-white/20 bg-white p-2 text-sm text-navy"><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></label>
           <label className="mb-3 flex items-center justify-between gap-2 px-2 text-xs text-blue-100"><span>{t('Larger text')}</span><input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} aria-label={t('Larger text')} /></label>
+          <button type="button" onClick={toggleTheme} className="mb-3 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-100 hover:bg-white/10" aria-label={theme === 'dark' ? t('Switch to light mode') : t('Switch to dark mode')}>
+            {theme === 'dark' ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}{theme === 'dark' ? t('Light mode') : t('Dark mode')}
+          </button>
           <nav className="grid grid-cols-2 gap-1 md:flex md:flex-col" aria-label="Admin">
             {adminNav.map((i) => <NavLink key={i.to} to={i.to} className={link}><i.icon className="shrink-0" size={18} /><span>{t(i.label)}</span></NavLink>)}
           </nav>
