@@ -1,6 +1,6 @@
-const CACHE = 'carebridge-shell-v1'
+const CACHE = 'medbridge-shell-v2'
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['./', './manifest.webmanifest', './carebridge-icon.svg'])))
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['./', './manifest.webmanifest', './medbridge-icon.svg'])))
   self.skipWaiting()
 })
 self.addEventListener('activate', (event) => {

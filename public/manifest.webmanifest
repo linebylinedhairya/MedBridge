@@ -1,16 +1,16 @@
 {
-  "name": "CareBridge Healthcare & Community Support",
-  "short_name": "CareBridge",
+  "name": "MedBridge Healthcare & Community Support",
+  "short_name": "MedBridge",
   "description": "Find healthcare and coordinate community support in Pune.",
   "id": "./",
   "start_url": "./#/",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f9ff",
-  "theme_color": "#123454",
+  "background_color": "#f8f7fc",
+  "theme_color": "#261344",
   "icons": [
-    { "src": "./carebridge-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "./carebridge-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
-    { "src": "./carebridge-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "./medbridge-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./medbridge-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./medbridge-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]
 }

@@ -149,7 +149,7 @@ export function DemoStoreProvider({ children, firebaseAvailable = false }: { chi
           n = { ...n, applications: [app, ...n.applications] }
           n = log(n, v.name, 'Doctor application submitted', app.id)
         }
-        if (v.role === 'volunteer') n = { ...n, volunteers: [{ id, name: user.name, area: v.area, about: v.about || 'CareBridge community volunteer.', rating: 0, reviewCount: 0, available: true }, ...n.volunteers] }
+        if (v.role === 'volunteer') n = { ...n, volunteers: [{ id, name: user.name, area: v.area, about: v.about || 'MedBridge community volunteer.', rating: 0, reviewCount: 0, available: true }, ...n.volunteers] }
         return n
       })
       return { user }
@@ -255,7 +255,7 @@ export function DemoStoreProvider({ children, firebaseAvailable = false }: { chi
           const pid = uid('d')
           const provider: Provider = {
             id: pid, kind: 'doctor', name: `${app.name}`, specialty: app.specialty, area: app.area, modes: ['online', 'offline'],
-            rating: 0, experience: app.experience, verified: true, about: 'Verified by CareBridge admin review (demo). Sample profile text.',
+            rating: 0, experience: app.experience, verified: true, about: 'Verified by MedBridge admin review (demo). Sample profile text.',
             slots: ['10:00', '11:00', '15:00', '16:00'], availableDays: [1, 2, 3, 4, 5],
           }
           n = { ...n, providers: [...n.providers, provider], users: n.users.map((u) => (u.id === app.userId ? { ...u, providerId: pid } : u)) }

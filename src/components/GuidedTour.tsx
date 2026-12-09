@@ -7,7 +7,7 @@ import type { Role } from '../lib/types'
 interface TourStep { title: string; description: string; path: string }
 
 const visitorSteps: TourStep[] = [
-  { title: 'Welcome to CareBridge', description: 'CareBridge brings care search, appointment requests and community assistance together. It is a demonstration platform, not an emergency dispatch service.', path: '/' },
+  { title: 'Welcome to MedBridge', description: 'MedBridge brings care search, appointment requests and community assistance together. It is a demonstration platform, not an emergency dispatch service.', path: '/' },
   { title: 'Explore healthcare', description: 'Search the sample provider directory by speciality or locality, check listed hours and request a suitable appointment after signing in.', path: '/explore' },
   { title: 'Preview every role', description: 'The Judge Demo hub lets you explore patient, doctor, volunteer and admin workflows using fictional sample data.', path: '/demo' },
   { title: 'Create your account', description: 'Patients, doctors and volunteers can register. Doctor applications require a license and are reviewed before the listing is public. Admin access is provisioned separately.', path: '/register' },
@@ -94,7 +94,7 @@ export default function GuidedTour() {
   }
 
   return <>
-    {open && step && <section className="fixed bottom-4 right-4 z-[60] w-[min(94vw,28rem)] max-h-[min(76vh,38rem)] overflow-y-auto rounded-2xl border border-blue-200 bg-white p-4 shadow-2xl sm:bottom-6 sm:right-6 sm:p-5" role="dialog" aria-label="CareBridge guided tour" aria-live="polite">
+    {open && step && <section className="fixed bottom-4 right-4 z-[60] w-[min(94vw,28rem)] max-h-[min(76vh,38rem)] overflow-y-auto rounded-2xl border border-blue-200 bg-white p-4 shadow-2xl sm:bottom-6 sm:right-6 sm:p-5" role="dialog" aria-label="MedBridge guided tour" aria-live="polite">
       <div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ice text-med"><CircleHelp size={22} /></span><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wide text-med">{mode === 'demo' && tourRole !== 'visitor' ? 'Judge demo · ' : ''}{tourRole} tour · Step {index + 1} of {steps.length}</p><h2 className="mt-1 text-lg font-bold text-navy">{step.title}</h2></div><button type="button" onClick={finish} aria-label="Close guided tour" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X size={20} /></button></div>
       <p className="mt-3 text-sm leading-relaxed text-slate-700">{step.description}</p>
       <p className="mt-2 text-xs text-slate-500">{location.pathname === step.path ? 'You are on this screen now. Take a look, then continue when you’re ready.' : 'You can continue the tour from here, or return to the screen for this step.'}</p>

@@ -37,7 +37,7 @@ export const seedUsers: User[] = [
   { id: 'u-patient', name: 'Priya Sharma (Demo)', email: 'patient@carebridge.demo', password: 'demo1234', role: 'patient', area: 'Kothrud' },
   { id: 'u-doctor', name: 'Dr. Asha Verma (Sample)', email: 'doctor@carebridge.demo', password: 'demo1234', role: 'doctor', area: 'Kothrud', providerId: 'd1' },
   { id: 'u-vol', name: 'Arjun Rao (Demo Volunteer)', email: 'volunteer@carebridge.demo', password: 'demo1234', role: 'volunteer', area: 'Baner' },
-  { id: 'u-admin', name: 'CareBridge Admin (Demo)', email: 'admin@carebridge.demo', password: 'admin1234', role: 'admin' },
+  { id: 'u-admin', name: 'MedBridge Admin (Demo)', email: 'admin@carebridge.demo', password: 'admin1234', role: 'admin' },
 ]
 
 export const seedDonors: Donor[] = [

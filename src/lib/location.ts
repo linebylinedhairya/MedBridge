@@ -8,7 +8,7 @@ export const areaCenters: Record<string, [number, number]> = {
   Wakad: [18.5990, 73.7626], Camp: [18.5139, 73.8792],
 }
 
-export function nearestCareBridgeArea(lat: number, lng: number) {
+export function nearestMedBridgeArea(lat: number, lng: number) {
   return AREAS.reduce((nearest, area) => {
     const [aLat, aLng] = areaCenters[area]
     const [nLat, nLng] = areaCenters[nearest]

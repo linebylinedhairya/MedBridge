@@ -117,7 +117,7 @@ export function DoctorVerification() {
   const cur = bad ? 2 : steps.indexOf(status === 'Approved' ? 'Approved' : status)
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Verification" subtitle="Doctors are verified manually by a CareBridge admin. You cannot approve yourself." />
+      <PageHeader title="Verification" subtitle="Doctors are verified manually by a MedBridge admin. You cannot approve yourself." />
       <Card>
         <div className="flex items-center justify-between gap-2"><h2 className="font-bold text-navy">{app?.name ?? me?.name}</h2><StatusChip status={status} /></div>
         {app && <p className="mt-1 text-sm text-slate-600">{app.specialty} · {app.area} · Reg. no. {app.regNo}</p>}

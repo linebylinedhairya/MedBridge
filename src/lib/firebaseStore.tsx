@@ -185,7 +185,7 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
         const batch = writeBatch(db)
         batch.set(doc(db, 'users', profile.id), profile)
         if (values.role === 'volunteer') {
-          const volunteer: VolunteerProfile = { id: profile.id, name: profile.name, area: values.area, about: values.about || 'CareBridge community volunteer.', rating: 0, reviewCount: 0, available: true }
+          const volunteer: VolunteerProfile = { id: profile.id, name: profile.name, area: values.area, about: values.about || 'MedBridge community volunteer.', rating: 0, reviewCount: 0, available: true }
           batch.set(doc(db, 'volunteers', profile.id), volunteer)
         }
         if (values.role === 'doctor') {

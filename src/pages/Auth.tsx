@@ -121,7 +121,7 @@ export function Register() {
     try {
       const result = await register({ name: v.name, email: v.email, password: v.password, role, area: v.area, specialty: v.specialty, regNo: v.regNo, experience: Number(v.experience) || 0, licenseFile: licenseFile ?? undefined, about: v.about })
       if (result.error || !result.user) return setErrors({ email: result.error ?? 'Could not create account.' })
-      toast('success', role === 'doctor' ? 'Application submitted. An admin will review it.' : 'Account created. Welcome to CareBridge.')
+      toast('success', role === 'doctor' ? 'Application submitted. An admin will review it.' : 'Account created. Welcome to MedBridge.')
       nav(home(role))
     } catch (err) { setErrors({ email: err instanceof Error ? err.message : 'Could not create account.' }) }
     finally { setBusy(false) }
@@ -131,7 +131,7 @@ export function Register() {
   return (
     <div className="mx-auto max-w-lg">
       <h1 className="mb-1 text-2xl font-bold text-navy">Create your account</h1>
-      <p className="mb-6 text-slate-600">Choose how you will use CareBridge.</p>
+      <p className="mb-6 text-slate-600">Choose how you will use MedBridge.</p>
       <div role="radiogroup" aria-label="Account type" className="mb-4 grid grid-cols-3 gap-2">
         {roles.map(([r, label]) => (
           <button key={r} type="button" role="radio" aria-checked={role === r} onClick={() => setRole(r)}
