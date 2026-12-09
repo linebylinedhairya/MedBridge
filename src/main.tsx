@@ -5,6 +5,7 @@ import './index.css'
 import App from './App'
 import { StoreProvider } from './lib/storeProvider'
 import { I18nProvider } from './lib/i18n'
+import { ThemeProvider } from './lib/theme'
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
@@ -14,6 +15,6 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <I18nProvider><StoreProvider><HashRouter><App /></HashRouter></StoreProvider></I18nProvider>
+    <ThemeProvider><I18nProvider><StoreProvider><HashRouter><App /></HashRouter></StoreProvider></I18nProvider></ThemeProvider>
   </StrictMode>,
 )
