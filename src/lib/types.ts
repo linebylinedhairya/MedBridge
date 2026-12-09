@@ -27,13 +27,14 @@ export interface Provider {
   experience?: number
   verified: boolean
   suspended?: boolean
+  available?: boolean
   emergency?: boolean
   about: string
   slots: string[]
   availableDays?: number[] // JavaScript weekdays, 0 = Sunday
 }
 
-export type ApptStatus = 'Requested' | 'Confirmed' | 'Rescheduled' | 'Cancelled' | 'Completed' | 'No-show'
+export type ApptStatus = 'Requested' | 'Confirmed' | 'Rescheduled' | 'Disrupted' | 'Cancelled' | 'Completed' | 'No-show'
 export interface Appointment {
   id: string
   patientId: string
@@ -46,6 +47,8 @@ export interface Appointment {
   status: ApptStatus
   reason: string
   createdAt: string
+  disruptedFromProviderId?: string
+  disruptedFromProviderName?: string
 }
 
 export interface VolunteerProfile {
@@ -79,6 +82,14 @@ export interface Donor {
   available: boolean
   consent: boolean
   ownerUid?: string
+  verificationStatus: 'Pending review' | 'Approved' | 'Rejected'
+  bloodBankName?: string
+  bloodBankRegistration?: string
+  bloodBankPhone?: string
+  proofPath?: string
+  proofFileName?: string
+  reviewNote?: string
+  submittedAt?: string
 }
 
 export type AssistStatus = 'Received' | 'Matching' | 'Assistance arranged' | 'Completed' | 'Cancelled'

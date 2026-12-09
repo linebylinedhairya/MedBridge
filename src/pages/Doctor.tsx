@@ -14,7 +14,7 @@ function useVerification() {
 
 export function DoctorDashboard() {
   const { me, appointments, providers, setAppointmentStatus, toast } = useStore()
-  const { ratings, setDoctorAvailability } = useStore()
+  const { ratings, setDoctorAvailability, setDoctorOnline } = useStore()
   const { status, approved } = useVerification()
   const [resched, setResched] = useState<Appointment | null>(null)
   const [date, setDate] = useState('')
@@ -38,6 +38,7 @@ export function DoctorDashboard() {
     )
   }
   const mine = appointments.filter((a) => a.providerId === me?.providerId)
+  const affectedCount = mine.filter((a) => a.date >= new Date().toISOString().slice(0, 10) && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status)).length
   const act = async (a: Appointment, s: Appointment['status']) => { try { await setAppointmentStatus(a.id, s); toast('success', `Appointment marked ${s}.`) } catch { toast('error', 'Could not update this appointment.') } }
   const saveHours = async () => {
     const slots = [...new Set(hours.split(',').map((x) => x.trim()).filter(Boolean))]
@@ -50,6 +51,9 @@ export function DoctorDashboard() {
   return (
     <div>
       <PageHeader title="Appointment requests" subtitle="Updates here are shown to the patient immediately." action={<span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800"><BadgeCheck size={18} />Verified</span>} />
+      <Card className="mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-navy">Clinic availability</h2><p className="mt-1 text-sm text-slate-600">{provider?.available === false ? 'Patients cannot book while you are marked unavailable.' : 'Mark yourself unavailable if you cannot attend. Affected patients will see the disruption and can rebook.'}</p></div><Button variant={provider?.available === false ? 'secondary' : 'danger'} onClick={async () => { try { const count = await setDoctorOnline(provider?.available === false); toast('success', provider?.available === false ? 'You are marked available for new bookings.' : `You are unavailable. ${count} active appointment${count === 1 ? '' : 's'} marked disrupted.`) } catch (e) { toast('error', e instanceof Error ? e.message : 'Could not update availability.') } }}>{provider?.available === false ? 'Mark available' : `Mark unavailable${affectedCount ? ` · ${affectedCount} affected` : ''}`}</Button></div>
+      </Card>
       <Card className="mb-6">
         <h2 className="font-bold text-navy">Public clinic hours</h2><p className="mt-1 text-sm text-slate-600">Patients can see these weekdays and book one of your time slots.</p>
         <div className="mt-3 flex flex-wrap gap-2">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label, day) => <button key={label} type="button" aria-pressed={availableDays.includes(day)} onClick={() => setAvailableDays((v) => v.includes(day) ? v.filter((d) => d !== day) : [...v, day].sort())} className={`rounded-full border px-3 py-2 text-sm font-semibold ${availableDays.includes(day) ? 'border-med bg-ice text-navy' : 'border-slate-300 text-slate-500'}`}>{label}</button>)}</div>

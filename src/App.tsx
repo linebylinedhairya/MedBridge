@@ -12,7 +12,7 @@ import Volunteer from './pages/Volunteer'
 import Volunteers from './pages/Volunteers'
 import Transport from './pages/Transport'
 import { DoctorDashboard, DoctorVerification } from './pages/Doctor'
-import { AdminAudit, AdminDashboard, AdminProviders, AdminRequests, AdminUsers, AdminVerification } from './pages/Admin'
+import { AdminAudit, AdminDashboard, AdminDonors, AdminProviders, AdminRequests, AdminResponse, AdminUsers, AdminVerification } from './pages/Admin'
 
 export default function App() {
   return (
@@ -40,7 +40,9 @@ export default function App() {
       <Route element={<Protected roles={['admin']} admin><AdminShell /></Protected>}>
         <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
+        <Route path="/admin/response" element={<AdminResponse />} />
         <Route path="/admin/doctor-verification" element={<AdminVerification />} />
+        <Route path="/admin/donor-verification" element={<AdminDonors />} />
         <Route path="/admin/users" element={<AdminUsers />} />
         <Route path="/admin/providers" element={<AdminProviders />} />
         <Route path="/admin/requests" element={<AdminRequests />} />

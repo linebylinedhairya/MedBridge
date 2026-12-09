@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Bell, BadgeCheck, CalendarDays, ClipboardList, HandHeart, HeartPulse, House, LogOut, Menu, Search,
+  Bell, BadgeCheck, CalendarDays, ClipboardList, Droplet, HandHeart, HeartPulse, House, LogOut, Menu, Search,
   ShieldCheck, Stethoscope, UserRound, Users, X, Hospital, type LucideIcon,
 } from 'lucide-react'
 import { useStore } from '../lib/store'
@@ -153,7 +153,9 @@ export function Shell() {
 
 const adminNav: NavItem[] = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: House },
+  { to: '/admin/response', label: 'Response center', icon: HeartPulse },
   { to: '/admin/doctor-verification', label: 'Doctor verification', icon: BadgeCheck },
+  { to: '/admin/donor-verification', label: 'Blood donor review', icon: Droplet },
   { to: '/admin/users', label: 'Users', icon: Users },
   { to: '/admin/providers', label: 'Providers', icon: Hospital },
   { to: '/admin/requests', label: 'Requests', icon: ClipboardList },

@@ -100,6 +100,10 @@ function BloodTab() {
   const [donorGroup, setDonorGroup] = useState('')
   const [donorArea, setDonorArea] = useState(me?.area ?? AREAS[0])
   const [donorConsent, setDonorConsent] = useState(false)
+  const [bloodBankName, setBloodBankName] = useState('')
+  const [bloodBankRegistration, setBloodBankRegistration] = useState('')
+  const [bloodBankPhone, setBloodBankPhone] = useState('')
+  const [proofFile, setProofFile] = useState<File | null>(null)
   const [donorBusy, setDonorBusy] = useState(false)
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }))
 
@@ -119,7 +123,7 @@ function BloodTab() {
       setF((p) => ({ ...p, group: '', hospital: '', details: '' })); setConsent(false)
     })
   }
-  const shown = donors.filter((d) => d.consent && (!dg || d.group === dg) && (!da || d.area === da))
+  const shown = donors.filter((d) => d.verificationStatus === 'Approved' && d.consent && (!dg || d.group === dg) && (!da || d.area === da))
   const mine = assists.filter((r) => r.patientId === me?.id && r.type === 'blood')
   const alreadyDonor = donors.some((donor) => donor.ownerUid === me?.id)
   return (
@@ -150,14 +154,16 @@ function BloodTab() {
         </Card>
         <Card>
           <h2 className="mb-1 text-lg font-bold text-navy">Blood donor directory</h2>
-          <p className="mb-3 text-xs text-slate-500">{mode === 'demo' ? 'Fictional sample donors.' : 'Only donors who opted in are listed.'} No phone numbers or home addresses are shown.</p>
+          <p className="mb-3 text-xs text-slate-500">{mode === 'demo' ? 'Fictional sample donors.' : 'Only donors approved by an administrator appear here.'} No donor phone numbers or home addresses are shown.</p>
           {me?.role === 'patient' && !alreadyDonor && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3">
-            <h3 className="font-semibold text-red-800">Register as a blood donor</h3><p className="mt-1 text-xs text-slate-600">Only your blood group and selected locality appear in the directory. Your contact details stay private.</p>
+            <h3 className="font-semibold text-red-800">Apply to join the donor directory</h3><p className="mt-1 text-xs text-slate-600">Provide details for the qualified blood bank that issued your donor card or blood-group certificate. Admin approval is required before your listing becomes visible.</p>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Blood group" required><select className={inputCls} value={donorGroup} onChange={(e) => setDonorGroup(e.target.value)}><option value="">Select</option>{BLOOD_GROUPS.map((g) => <option key={g}>{g}</option>)}</select></Field><Field label="Your locality" required><select className={inputCls} value={donorArea} onChange={(e) => setDonorArea(e.target.value)}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></Field></div>
-            <label className="mt-3 flex items-start gap-2 text-xs text-slate-700"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={donorConsent} onChange={(e) => setDonorConsent(e.target.checked)} />I agree to show my blood group and locality as an available donor listing. No contact info is published.</label>
-            <Button size="sm" className="mt-3 bg-red-600 hover:bg-red-700" loading={donorBusy} disabled={!donorGroup || !donorConsent} onClick={async () => { setDonorBusy(true); try { await registerDonor({ group: donorGroup, area: donorArea }); toast('success', 'You are now listed as a donor.') } catch (error) { toast('error', error instanceof Error ? error.message : 'Could not register.') } finally { setDonorBusy(false) } }}>Join donor directory</Button>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Qualified blood bank / hospital" required><input className={inputCls} value={bloodBankName} onChange={(e) => setBloodBankName(e.target.value)} placeholder="Issuing centre name" /></Field><Field label="Blood bank registration / accreditation ID" required><input className={inputCls} value={bloodBankRegistration} onChange={(e) => setBloodBankRegistration(e.target.value)} placeholder="As printed on your certificate" /></Field><Field label="Blood bank phone" required hint="Used by the reviewer to verify the document"><input className={inputCls} type="tel" value={bloodBankPhone} onChange={(e) => setBloodBankPhone(e.target.value)} placeholder="Centre contact number" /></Field><Field label="Donor card or blood-group certificate" required hint="PDF, JPG or PNG · max 10 MB · only admin reviewers can access"><input className={inputCls} type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" onChange={(e) => setProofFile(e.target.files?.[0] ?? null)} /></Field></div>
+            {mode === 'demo' && <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Judge Demo records the filename only; it does not upload a real document.</p>}
+            <label className="mt-3 flex items-start gap-2 text-xs text-slate-700"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={donorConsent} onChange={(e) => setDonorConsent(e.target.checked)} />I consent to admin review of my document and to show only my approved blood group and locality in the donor directory.</label>
+            <Button size="sm" className="mt-3 bg-red-600 hover:bg-red-700" loading={donorBusy} disabled={!donorGroup || !bloodBankName.trim() || !bloodBankRegistration.trim() || !bloodBankPhone.trim() || !proofFile || !donorConsent} onClick={async () => { setDonorBusy(true); try { await registerDonor({ group: donorGroup, area: donorArea, bloodBankName, bloodBankRegistration, bloodBankPhone, proofFile: proofFile! }); toast('success', 'Donor application submitted for admin review.') } catch (error) { toast('error', error instanceof Error ? error.message : 'Could not register.') } finally { setDonorBusy(false) } }}>Submit for donor verification</Button>
           </div>}
-          {alreadyDonor && <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800"><span>You are registered as a donor.</span><Button size="sm" variant="secondary" onClick={async () => { try { const current = donors.find((d) => d.ownerUid === me?.id); await setDonorAvailability(!(current?.available ?? true)); toast('success', current?.available ? 'You are marked unavailable.' : 'You are listed as available.') } catch { toast('error', 'Could not update donor availability.') } }}>{donors.find((d) => d.ownerUid === me?.id)?.available ? 'Pause listing' : 'Set available'}</Button></div>}
+          {alreadyDonor && (() => { const current = donors.find((d) => d.ownerUid === me?.id); return <div className={`mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-sm ${current?.verificationStatus === 'Approved' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}><span>{current?.verificationStatus === 'Approved' ? 'Your donor profile is approved.' : `Donor application: ${current?.verificationStatus ?? 'Pending review'}. Your listing is hidden until approval.`}{current?.reviewNote && <span className="block text-xs">Reviewer note: {current.reviewNote}</span>}</span>{current?.verificationStatus === 'Approved' && <Button size="sm" variant="secondary" onClick={async () => { try { await setDonorAvailability(!current.available); toast('success', current.available ? 'You are marked unavailable.' : 'You are listed as available.') } catch { toast('error', 'Could not update donor availability.') } }}>{current.available ? 'Pause listing' : 'Set available'}</Button>}</div>})()}
           <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <select aria-label="Filter by blood group" className={inputCls} value={dg} onChange={(e) => setDg(e.target.value)}><option value="">All groups</option>{BLOOD_GROUPS.map((g) => <option key={g}>{g}</option>)}</select>
             <select aria-label="Filter by location" className={inputCls} value={da} onChange={(e) => setDa(e.target.value)}><option value="">All areas</option>{AREAS.map((g) => <option key={g}>{g}</option>)}</select>

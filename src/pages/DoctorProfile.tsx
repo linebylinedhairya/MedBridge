@@ -30,7 +30,7 @@ export default function DoctorProfile() {
   if (!p || p.suspended) return <Empty icon={Siren} title="Provider not found" action={<Link to="/explore"><Button variant="secondary">Back to directory</Button></Link>} />
 
   const taken = (s: string) => appointments.some((a) => a.providerId === p.id && a.date === date && a.slot === s && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status))
-  const bookable = p.kind === 'doctor' && p.slots.length > 0
+  const bookable = p.kind === 'doctor' && p.slots.length > 0 && p.available !== false
   const canBook = me?.role === 'patient'
   const effectiveMode = mode || (p.modes.length === 1 ? p.modes[0] : '')
 
@@ -78,7 +78,7 @@ export default function DoctorProfile() {
         <div className="lg:col-span-3">
           <Card>
             <h2 className="flex items-center gap-2 text-lg font-bold text-navy"><CalendarDays size={22} className="text-med" />Request an appointment</h2>
-            {!bookable ? (
+            {p.kind === 'doctor' && p.available === false ? <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This doctor is temporarily unavailable. Choose another available doctor from the directory.</p> : !bookable ? (
               <p className="mt-3 text-sm text-slate-600">Online booking is available for doctor profiles only. Use the contact route above for this {p.kind === 'bloodbank' ? 'blood bank' : p.kind}.</p>
             ) : (
               <div className="mt-4 space-y-5">

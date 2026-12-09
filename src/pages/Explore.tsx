@@ -32,14 +32,14 @@ export default function Explore() {
   const kind = (params.get('kind') ?? 'all') as ProviderKind | 'all' | 'emergency'
 
   const list = useMemo(() => providers.filter((p) => {
-    if (p.suspended || !p.verified) return false
+    if (p.suspended || !p.verified || (p.kind === 'doctor' && p.available === false)) return false
     if (kind === 'emergency' ? !p.emergency : kind !== 'all' && p.kind !== kind) return false
     if (q && !`${p.name} ${p.specialty ?? ''} ${p.area}`.toLowerCase().includes(q.toLowerCase())) return false
     if (specialty && p.specialty !== specialty) return false
     if (area && !p.area.toLowerCase().includes(area.trim().toLowerCase())) return false
     if (mode && !p.modes.includes(mode as 'online' | 'offline')) return false
     if (onlyAvail && p.kind === 'doctor' && !Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i + 1); return d }).some((d) =>
-      (!p.availableDays || p.availableDays.includes(d.getDay())) && p.slots.some((slot) => !appointments.some((a) => a.providerId === p.id && a.date === d.toISOString().slice(0, 10) && a.slot === slot && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status))))) return false
+      (!p.availableDays || p.availableDays.includes(d.getDay())) && p.available !== false && p.slots.some((slot) => !appointments.some((a) => a.providerId === p.id && a.date === d.toISOString().slice(0, 10) && a.slot === slot && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status))))) return false
     return true
   }).sort((a, b) => Number(b.area.toLowerCase() === area.toLowerCase()) - Number(a.area.toLowerCase() === area.toLowerCase()) || b.rating - a.rating), [providers, appointments, kind, q, specialty, area, mode, onlyAvail])
 

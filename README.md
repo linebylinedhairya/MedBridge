@@ -49,10 +49,13 @@ Deploy the site over HTTPS (GitHub Pages provides HTTPS), then use the floating 
 - Doctor: apply with a required license document, view application status, publish weekly hours and time slots, manage appointment requests, and see patient feedback after approval.
 - Volunteer: accept a task, start it, send progress and complete it.
 - Admin: review doctors, suspend listings, manage requests and inspect audit records.
+- Blood donors submit their group, locality, issuing blood-bank details and a donor-card or blood-group proof document. Applications remain private and unavailable in matching until an admin approves them. Admin review is at `/admin/donor-verification`.
+- Doctors can mark themselves unavailable. Future active appointments are flagged as disrupted; patients see a dashboard alert and can choose another verified provider and open slot. Rebooking releases the old active booking. Admins can review the scenario in `/admin/response` (Wakanda Medical Response System).
 - Patient: request an ambulance or hospital vehicle from a selected hospital; admins track hospital confirmation and dispatch status.
 
 ## Prototype limits
 
 - Firestore rules protect role and document access, but admin provisioning is a manual console operation. Review the rules before using real data.
+- Real donor proof uploads use Firebase Storage under private rules. Firebase Storage may require enabling the bucket / upgrading the billing plan for this Firebase project. Judge Demo stores only the filename and simulates approval; it never uploads a real document. Donor approval is an administrative screening step, not medical eligibility or a substitute for licensed blood-bank testing.
 - No Cloud Functions, SMS/email reminders, payment, maps, or medical record storage. Locality search uses supported Pune areas; GPS selects the closest supported area rather than revealing exact coordinates.
 - The Firebase browser configuration is public. Restrict its API key by referrer in Google Cloud Console and rely on Firebase Auth and Firestore Rules for access control.
