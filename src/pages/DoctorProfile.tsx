@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, BadgeCheck, CalendarDays, MapPin, Phone, Star, Video, MapPinned, Siren } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { Button, Card, Chip, Empty, Field, inputCls } from '../components/ui'
+import { Button, Card, Chip, Empty, Field, inputCls, Modal } from '../components/ui'
 import type { Mode } from '../lib/types'
+import { ADMIN_CONTACT_EMAIL } from '../lib/contact'
 
 const dates = () => Array.from({ length: 5 }, (_, i) => {
   const d = new Date(); d.setDate(d.getDate() + i + 1)
@@ -12,7 +13,7 @@ const dates = () => Array.from({ length: 5 }, (_, i) => {
 
 export default function DoctorProfile() {
   const { id } = useParams()
-  const { providers, appointments, me, bookAppointment, toast, ratings } = useStore()
+  const { providers, appointments, me, bookAppointment, createDoctorComplaint, toast, ratings } = useStore()
   const nav = useNavigate()
   const p = providers.find((x) => x.id === id)
   const reviews = ratings.filter((r) => r.targetType === 'doctor' && r.targetId === id)
@@ -25,9 +26,32 @@ export default function DoctorProfile() {
   const [reason, setReason] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportCategory, setReportCategory] = useState('Appointment concern')
+  const [reportDetails, setReportDetails] = useState('')
+  const [reportAppointment, setReportAppointment] = useState('')
+  const [reportError, setReportError] = useState('')
+  const [reportBusy, setReportBusy] = useState(false)
   useEffect(() => { if (days[0] && !days.some((day) => day.iso === date)) setDate(days[0].iso) }, [p?.id, p?.availableDays?.join(','), date])
 
-  if (!p || p.suspended) return <Empty icon={Siren} title="Provider not found" action={<Link to="/explore"><Button variant="secondary">Back to directory</Button></Link>} />
+  if (!p) return <Empty icon={Siren} title="Provider not found" action={<Link to="/explore"><Button variant="secondary">Back to directory</Button></Link>} />
+  if (p.suspended) return <div className="mx-auto max-w-2xl"><Card className="border-red-200"><h1 className="text-xl font-bold text-navy">Provider suspended</h1><p className="mt-2 text-sm text-slate-700">{p.suspensionReason || 'This provider is temporarily unavailable while the administrator reviews the listing.'}</p><p className="mt-3 text-sm text-slate-600">Questions? Contact the MedBridge administrator at <a className="font-semibold text-med underline" href={`mailto:${ADMIN_CONTACT_EMAIL}`}>{ADMIN_CONTACT_EMAIL}</a>.</p><Link className="mt-4 inline-flex" to="/explore"><Button variant="secondary">Back to directory</Button></Link></Card></div>
+
+  const myAppointments = appointments.filter((appointment) => appointment.patientId === me?.id && appointment.providerId === p.id)
+
+  const sendComplaint = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!me || me.role !== 'patient') { setReportError('Sign in with a patient account to report a concern.'); return }
+    if (reportDetails.trim().length < 20) { setReportError('Please describe the concern in at least 20 characters.'); return }
+    setReportError('')
+    setReportBusy(true)
+    try {
+      await createDoctorComplaint({ providerId: p.id, providerName: p.name, category: reportCategory, details: reportDetails.trim(), ...(reportAppointment ? { appointmentId: reportAppointment } : {}) })
+      setReportOpen(false); setReportDetails(''); setReportAppointment('')
+      toast('success', 'Your private report was sent to the MedBridge admin team.')
+    } catch (error) { setReportError(error instanceof Error ? error.message : 'Could not send your report.') }
+    finally { setReportBusy(false) }
+  }
 
   const taken = (s: string) => appointments.some((a) => a.providerId === p.id && a.date === date && a.slot === s && ['Requested', 'Confirmed', 'Rescheduled'].includes(a.status))
   const bookable = p.kind === 'doctor' && p.slots.length > 0 && p.available !== false
@@ -66,6 +90,7 @@ export default function DoctorProfile() {
             {p.experience ? <p className="mt-1 text-sm text-slate-600">{p.experience} years experience</p> : null}
             {p.kind === 'doctor' && <div className="mt-4 rounded-xl bg-ice p-3"><p className="font-semibold text-navy">Clinic hours</p><p className="mt-1 text-sm text-slate-700">{(p.availableDays ?? [0, 1, 2, 3, 4, 5, 6]).map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ')}</p><p className="mt-1 text-sm text-slate-700">Available times: {p.slots.join(' · ')}</p></div>}
             <p className="mt-4 text-sm text-slate-700">{p.about}</p>
+            {p.kind === 'doctor' && <div className="mt-4 border-t border-slate-100 pt-3">{me?.role === 'patient' ? <Button variant="secondary" onClick={() => setReportOpen(true)}>Report a concern about this doctor</Button> : !me ? <Link to="/login" state={{ from: `/doctors/${p.id}` }}><Button variant="secondary">Sign in as a patient to report a concern</Button></Link> : <p className="text-xs text-slate-500">Only patient accounts can submit doctor reports.</p>}</div>}
             {reviews.length > 0 && <div className="mt-4 border-t border-slate-100 pt-3"><p className="font-semibold text-navy">Patient reviews</p>{reviews.slice(0, 3).map((r) => <p key={r.id} className="mt-2 text-sm text-slate-600"><Star size={14} className="mr-1 inline fill-amber-400 text-amber-500" />{r.rating}/5 · {r.reviewerName}{r.comment ? ` — ${r.comment}` : ''}</p>)}</div>}
           </Card>
           <Card>
@@ -133,6 +158,16 @@ export default function DoctorProfile() {
           </Card>
         </div>
       </div>
+      <Modal open={reportOpen} title={`Report a concern · ${p.name}`} onClose={() => { setReportOpen(false); setReportError('') }}>
+        <form className="space-y-3" onSubmit={sendComplaint}>
+          <p className="text-sm text-slate-600">This report is visible only to you and MedBridge administrators. For emergencies, contact local emergency services.</p>
+          <Field label="Concern type" required><select className={inputCls} value={reportCategory} onChange={(event) => setReportCategory(event.target.value)}><option>Appointment concern</option><option>Professional conduct</option><option>Safety concern</option><option>Other</option></select></Field>
+          {myAppointments.length > 0 && <Field label="Related appointment (optional)"><select className={inputCls} value={reportAppointment} onChange={(event) => setReportAppointment(event.target.value)}><option value="">No appointment selected</option>{myAppointments.map((appointment) => <option key={appointment.id} value={appointment.id}>{appointment.date} · {appointment.status}</option>)}</select></Field>}
+          <Field label="What happened? Avoid sharing unrelated medical records." required hint="At least 20 characters. Include dates or details that help the admin review."><textarea className={inputCls} rows={4} maxLength={2000} value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} /></Field>
+          {reportError && <p role="alert" className="text-sm text-red-700">{reportError}</p>}
+          <Button type="submit" loading={reportBusy}>Send private report</Button>
+        </form>
+      </Modal>
     </div>
   )
 }

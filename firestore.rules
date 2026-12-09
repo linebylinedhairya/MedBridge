@@ -83,6 +83,27 @@ service cloud.firestore {
       allow update: if admin() || (own(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['about', 'area', 'available']));
       allow delete: if admin();
     }
+    match /doctorComplaints/{id} {
+      allow read: if admin() || (patient() && resource.data.patientId == request.auth.uid);
+      allow create: if patient()
+        && request.resource.data.keys().hasOnly(['patientId', 'patientName', 'providerId', 'providerName', 'appointmentId', 'category', 'details', 'status', 'createdAt'])
+        && request.resource.data.patientId == request.auth.uid
+        && request.resource.data.patientName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+        && request.resource.data.status == 'Pending review'
+        && request.resource.data.category in ['Appointment concern', 'Professional conduct', 'Safety concern', 'Other']
+        && request.resource.data.details is string
+        && request.resource.data.details.size() >= 20
+        && request.resource.data.details.size() <= 2000
+        && get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.kind == 'doctor'
+        && request.resource.data.providerName == get(/databases/$(database)/documents/providers/$(request.resource.data.providerId)).data.name
+        && (!request.resource.data.keys().hasAny(['appointmentId'])
+          || (get(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.patientId == request.auth.uid
+            && get(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.providerId == request.resource.data.providerId));
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminNote'])
+        && request.resource.data.status in ['Pending review', 'Under review', 'Resolved', 'Dismissed'];
+      allow delete: if admin();
+    }
     match /ratings/{id} {
       allow read: if signedIn();
       allow create: if patient() && request.resource.data.patientId == request.auth.uid
@@ -172,7 +193,7 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.read == false
         && request.resource.data.userId is string
         && request.resource.data.relatedId is string
-        && request.resource.data.relatedType in ['appointment', 'task', 'donor', 'application', 'request']
+        && request.resource.data.relatedType in ['appointment', 'task', 'donor', 'application', 'request', 'doctorComplaint']
         && (admin()
           || (request.resource.data.userId == request.auth.uid
             && request.resource.data.relatedType == 'appointment'
