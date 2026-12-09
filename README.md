@@ -49,6 +49,7 @@ Deploy the site over HTTPS (GitHub Pages provides HTTPS), then use the floating 
 - Doctor: apply with a required license document, view application status, publish weekly hours and time slots, manage appointment requests, and see patient feedback after approval.
 - Volunteer: accept a task, start it, send progress and complete it.
 - Admin: review doctors, suspend listings, manage requests and inspect audit records.
+- Patient: request an ambulance or hospital vehicle from a selected hospital; admins track hospital confirmation and dispatch status.
 
 ## Prototype limits
 
