@@ -8,6 +8,7 @@ import { useStore } from '../lib/store'
 import type { Role } from '../lib/types'
 import { DemoBanner, Toasts } from './ui'
 import InstallPrompt from './InstallPrompt'
+import GuidedTour from './GuidedTour'
 
 interface NavItem { to: string; label: string; icon: LucideIcon }
 
@@ -147,6 +148,7 @@ export function Shell() {
       </footer>
       <Toasts />
       <InstallPrompt />
+      <GuidedTour />
     </div>
   )
 }
@@ -185,6 +187,7 @@ export function AdminShell() {
       </div>
       <Toasts />
       <InstallPrompt />
+      <GuidedTour />
     </div>
   )
 }

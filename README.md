@@ -18,6 +18,8 @@ The Firebase config is public web-app configuration. Keep `.env.local` on your c
 
 Open `/demo` (or click **Judge demo** on the home page) to use the patient, approved doctor, volunteer and admin demo accounts. The sample data is saved only in that browser. The hub can reset it or return to Firebase sign-in.
 
+New signed-in users are shown a role-specific guided tour once. Visitors can start the tour from the home page; anyone can replay it with the floating **Guided tour** button.
+
 | Role | Email | Password |
 |---|---|---|
 | Patient | `patient@carebridge.demo` | `demo1234` |
@@ -44,7 +46,7 @@ Deploy the site over HTTPS (GitHub Pages provides HTTPS), then use the floating 
 ## Current workflows
 
 - Patient: browse verified providers by locality, use device location to choose a nearby supported area, view doctor hours and open time slots, request a visit, rate completed care, and submit blood/medicine/help requests.
-- Patient/donor: opt in to the blood donor directory and pause or resume your listing at any time.
+- Patient/donor: apply with blood-bank details and proof; an admin must approve the application before the donor listing is shown. Approved donors can pause or resume their listing.
 - Volunteer: create a public non-clinical profile; patients can find available volunteers by locality and view ratings.
 - Doctor: apply with a required license document, view application status, publish weekly hours and time slots, manage appointment requests, and see patient feedback after approval.
 - Volunteer: accept a task, start it, send progress and complete it.

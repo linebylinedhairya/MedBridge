@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, BadgeCheck, CalendarDays, Droplet, HandHeart, HeartPulse, ShieldCheck, Stethoscope, Star, Ambulance } from 'lucide-react'
+import { ArrowRight, BadgeCheck, CalendarDays, CircleHelp, Droplet, HandHeart, HeartPulse, ShieldCheck, Stethoscope, Star, Ambulance } from 'lucide-react'
 import { Card, EmergencyNote } from '../components/ui'
 
 const features = [
@@ -24,6 +24,7 @@ export default function Landing() {
           <Link to="/blood-requests" className="inline-flex items-center gap-2 rounded-lg border border-white/50 px-5 py-3 font-semibold text-white transition hover:bg-white/10"><Droplet size={20} />Request blood or medical help</Link>
           <Link to="/register" className="inline-flex items-center gap-2 rounded-lg border border-white/50 px-5 py-3 font-semibold text-white transition hover:bg-white/10"><HandHeart size={20} />Volunteer / apply</Link>
           <Link to="/demo" className="inline-flex items-center gap-2 rounded-lg border border-white/50 px-5 py-3 font-semibold text-white transition hover:bg-white/10"><ShieldCheck size={20} />Judge demo</Link>
+          <button type="button" onClick={() => window.dispatchEvent(new Event('carebridge:start-guided-tour'))} className="inline-flex items-center gap-2 rounded-lg border border-white/50 px-5 py-3 font-semibold text-white transition hover:bg-white/10"><CircleHelp size={20} />Take a guided tour</button>
         </div>
       </section>
 
