@@ -4,11 +4,11 @@ import {
   type DocumentData, type Query, type Unsubscribe,
 } from 'firebase/firestore'
 import {
-  createUserWithEmailAndPassword, deleteUser, onAuthStateChanged, signInWithEmailAndPassword, signOut,
+  createUserWithEmailAndPassword, deleteUser, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut,
 } from 'firebase/auth'
 import { getBytes, getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage'
 import type {
-  Appointment, ApptStatus, AssistRequest, AssistStatus, AuditLog, DoctorApplication, DoctorComplaint, DoctorComplaintStatus, Donor, Notice,
+  Appointment, ApptStatus, AssistRequest, AssistStatus, AuditLog, DoctorApplication, DoctorChat, DoctorChatMessage, DoctorComplaint, DoctorComplaintStatus, Donor, Notice,
   Provider, Rating, Role, Task, TaskStatus, TransportRequest, User, VerifStatus, VolunteerProfile,
 } from './types'
 import { seedDonors, seedProviders } from './data'
@@ -17,7 +17,13 @@ import { firebaseAuth, firebaseStorage, firestore } from './firebase'
 
 const nowIso = () => new Date().toISOString()
 const uid = (prefix: string) => `${prefix}-${crypto.randomUUID()}`
-const message = (e: unknown) => e instanceof Error ? e.message : 'Something went wrong. Please try again.'
+const message = (e: unknown) => {
+  const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code?: unknown }).code) : ''
+  if (code === 'storage/unknown') return 'Firebase Storage could not complete the upload. Ask the project owner to check the Storage bucket, app bucket setting, billing plan and deployed Storage rules.'
+  if (code === 'storage/no-default-bucket' || code === 'storage/bucket-not-found') return 'The Firebase Storage bucket is missing or its name does not match the app configuration.'
+  if (code === 'storage/quota-exceeded') return 'Firebase Storage is unavailable on the current billing plan or has exceeded its quota. Ask the project owner to check Firebase billing and Storage usage.'
+  return e instanceof Error ? e.message : 'Something went wrong. Please try again.'
+}
 const notice = (id: string, userId: string, text: string, relatedType: NonNullable<Notice['relatedType']>, relatedId: string): Notice => ({ id, userId, text, at: nowIso(), read: false, relatedType, relatedId })
 const emptyDB = (): DB => ({
   users: [], providers: [], donors: seedDonors, appointments: [], assists: [], tasks: [], applications: [], audit: [], notices: [], volunteers: [], ratings: [], doctorComplaints: [], rides: [], sessionId: null,
@@ -154,6 +160,7 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
   const store: Store = {
     ...state,
     mode: 'firebase', firebaseAvailable: true, ready, me, myApplication, toasts, toast, dismissToast, switchMode,
+    sendPasswordReset: async (email) => { await sendPasswordResetEmail(auth, email.trim()) },
     login: async (email, password, portal): Promise<AuthResult> => {
       try {
         const result = await signInWithEmailAndPassword(auth, email.trim(), password)
@@ -422,6 +429,48 @@ export function FirebaseStoreProvider({ children }: { children: ReactNode }) {
       const batch = writeBatch(db)
       batch.update(doc(db, 'users', me.id), { photoURL })
       if (me.providerId) batch.update(doc(db, 'providers', me.providerId), { photoURL })
+      await batch.commit()
+    },
+    startDoctorChat: async (providerId) => {
+      if (!me || me.role !== 'patient') throw new Error('Sign in with a patient account to message a doctor.')
+      const provider = state.providers.find((item) => item.id === providerId && item.kind === 'doctor')
+      if (!provider?.ownerUid || !provider.verified || provider.suspended) throw new Error('This doctor is not available for private chat.')
+      const doctorUid = provider.ownerUid
+      if (doctorUid === me.id) throw new Error('You cannot start a chat with your own account.')
+      const chatId = `patient_${me.id}_doctor_${doctorUid}`
+      const chatRef = doc(db, 'doctorChats', chatId)
+      const createdAt = nowIso()
+      await runTransaction(db, async (transaction) => {
+        const snap = await transaction.get(chatRef)
+        if (snap.exists()) {
+          const existing = snap.data() as DoctorChat
+          if (existing.patientId !== me.id || existing.doctorId !== doctorUid) throw new Error('This conversation could not be opened.')
+          return
+        }
+        const conversation: DoctorChat = {
+          id: chatId, participantIds: [me.id, doctorUid], patientId: me.id, patientName: me.name,
+          doctorId: doctorUid, doctorName: provider.name, providerId: provider.id, providerName: provider.name,
+          createdAt, updatedAt: createdAt,
+        }
+        transaction.set(chatRef, conversation)
+      })
+      return chatId
+    },
+    sendDoctorMessage: async (chatId, body) => {
+      if (!me || !['patient', 'doctor'].includes(me.role)) throw new Error('Sign in to send a private message.')
+      const text = body.trim()
+      if (!text || text.length > 4000) throw new Error('Messages must be between 1 and 4,000 characters.')
+      const chatRef = doc(db, 'doctorChats', chatId)
+      const snap = await getDoc(chatRef)
+      if (!snap.exists()) throw new Error('Conversation not found.')
+      const chat = snap.data() as DoctorChat
+      if (!chat.participantIds?.includes(me.id)) throw new Error('You do not have access to this conversation.')
+      const createdAt = nowIso()
+      const messageRef = doc(collection(db, 'doctorChats', chatId, 'messages'))
+      const batch = writeBatch(db)
+      const item: Omit<DoctorChatMessage, 'id'> = { senderId: me.id, senderName: me.name, body: text, createdAt }
+      batch.set(messageRef, item)
+      batch.update(chatRef, { updatedAt: createdAt })
       await batch.commit()
     },
     setDoctorOnline: async (available) => {

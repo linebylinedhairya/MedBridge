@@ -18,6 +18,7 @@ export interface User {
 
 export interface Provider {
   id: string
+  ownerUid?: string
   kind: ProviderKind
   name: string
   specialty?: string
@@ -35,6 +36,27 @@ export interface Provider {
   photoURL?: string
   slots: string[]
   availableDays?: number[] // JavaScript weekdays, 0 = Sunday
+}
+
+export interface DoctorChat {
+  id: string
+  participantIds: string[]
+  patientId: string
+  patientName: string
+  doctorId: string
+  doctorName: string
+  providerId: string
+  providerName: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DoctorChatMessage {
+  id: string
+  senderId: string
+  senderName: string
+  body: string
+  createdAt: string
 }
 
 export type ApptStatus = 'Requested' | 'Confirmed' | 'Rescheduled' | 'Disrupted' | 'Cancelled' | 'Completed' | 'No-show'
